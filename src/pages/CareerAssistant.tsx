@@ -102,7 +102,7 @@ const CareerAssistant = () => {
         setUser(currentUser);
       } else {
         setUser(null);
-        navigate("/"); 
+        navigate("/");
       }
     });
     return () => unsubscribe();
@@ -113,7 +113,7 @@ const CareerAssistant = () => {
     try {
       localStorage.setItem("cf_animation_enabled", animationEnabled ? "1" : "0");
       localStorage.setItem("cf_speed", speedSetting);
-    } catch {}
+    } catch { }
   }, [animationEnabled, speedSetting]);
 
   // Theme effect
@@ -126,7 +126,7 @@ const CareerAssistant = () => {
     }
     try {
       localStorage.setItem("cf_theme", theme);
-    } catch {}
+    } catch { }
   }, [theme]);
 
 
@@ -174,11 +174,11 @@ const CareerAssistant = () => {
           timestamp: (data.timestamp as Timestamp).toDate(),
         };
       });
-      
+
       if (messages.length === 0) {
-          alert("This conversation is empty.");
-          setIsDownloadingPdf(false); // Reset state
-          return;
+        alert("This conversation is empty.");
+        setIsDownloadingPdf(false); // Reset state
+        return;
       }
 
       // 3. Generate and download PDF
@@ -235,11 +235,6 @@ const CareerAssistant = () => {
                 size="lg"
                 onClick={() => setView("chat")} // This button now switches the view
                 className={`${styles.startButton} gap-2`}
-                style={{
-                  backgroundColor: "#7dd3fc",
-                  color: "#ffffff",
-                  boxShadow: "0 12px 30px rgba(125,211,252,0.12)",
-                }}
               >
                 Start Chat with Sancara AI
                 <ArrowRight className="h-5 w-5" />
@@ -248,9 +243,9 @@ const CareerAssistant = () => {
 
             <p className="text-sm text-muted-foreground pt-4">Powered by advanced AI technology</p>
             <div className="pt-2">
-              <Button 
-                variant="ghost" 
-                size="sm" 
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => navigate("/dashboard")} // Use navigate hook
                 className="text-sm"
               >

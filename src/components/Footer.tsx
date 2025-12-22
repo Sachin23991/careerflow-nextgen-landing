@@ -21,39 +21,32 @@ const Footer = () => {
                 alt="CareerFlow logo"
                 className="w-10 h-10 rounded-lg object-contain shadow-glow-primary footer__logo"
               />
-              <span className="text-2xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+              <span className="text-2xl font-bold bg-gradient-to-r from-primary to-violet-600 bg-clip-text text-transparent">
                 CareerFlow
               </span>
             </div>
-            <p className="text-muted-foreground max-w-xs font-medium">
+            <p className="text-foreground/80 max-w-xs font-semibold leading-relaxed">
               Empowering careers through AI-driven guidance, mentorship, and opportunity discovery.
             </p>
             <div className="flex space-x-3">
-              <a href="#" className="w-10 h-10 rounded-lg bg-card border border-border flex items-center justify-center hover:bg-accent transition-colors">
-                <Twitter className="w-5 h-5" />
-              </a>
-              <a href="#" className="w-10 h-10 rounded-lg bg-card border border-border flex items-center justify-center hover:bg-accent transition-colors">
-                <Linkedin className="w-5 h-5" />
-              </a>
-              <a href="#" className="w-10 h-10 rounded-lg bg-card border border-border flex items-center justify-center hover:bg-accent transition-colors">
-                <Github className="w-5 h-5" />
-              </a>
-              <a href="#" className="w-10 h-10 rounded-lg bg-card border border-border flex items-center justify-center hover:bg-accent transition-colors">
-                <Mail className="w-5 h-5" />
-              </a>
+              {[Twitter, Linkedin, Github, Mail].map((Icon, i) => (
+                <a key={i} href="#" className="w-10 h-10 rounded-lg bg-card border border-border flex items-center justify-center text-foreground/70 hover:text-primary hover:bg-primary/10 transition-colors">
+                  <Icon className="w-5 h-5" />
+                </a>
+              ))}
             </div>
           </div>
 
           {/* Links */}
           {Object.entries(footerLinks).map(([category, links]) => (
             <div key={category}>
-              <h3 className="font-semibold mb-4">{category}</h3>
-              <ul className="space-y-2">
+              <h3 className="font-bold text-foreground mb-4">{category}</h3>
+              <ul className="space-y-3">
                 {links.map((link) => (
                   <li key={link}>
                     <a
                       href="#"
-                      className="text-muted-foreground hover:text-foreground transition-colors font-bold"
+                      className="text-foreground/70 hover:text-primary transition-colors font-medium"
                     >
                       {link}
                     </a>
@@ -65,9 +58,9 @@ const Footer = () => {
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-8 border-t border-border flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-muted-foreground">
-          <p className="font-bold">&copy; 2025 CareerFlow. All rights reserved.</p>
-          <p className="font-bold">Made By Sachin Rao </p>
+        <div className="pt-8 border-t border-border flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-foreground/60 font-medium">
+          <p>&copy; 2025 CareerFlow. All rights reserved.</p>
+          <p>Made By Sachin Rao </p>
         </div>
       </div>
     </footer>

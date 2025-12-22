@@ -222,13 +222,12 @@ export const ChatInput = ({
       {/* Main Input Container */}
       <div 
         className={cn(
-          "relative flex items-end gap-2 p-2 rounded-2xl transition-all duration-300",
-          "bg-white dark:bg-slate-900",
-          "border-2",
+          "relative flex items-end gap-2 p-3 rounded-2xl transition-all duration-300",
+          "bg-white dark:bg-card border-2", 
           isFocused 
-            ? "border-violet-500/50 shadow-lg shadow-violet-500/10" 
-            : "border-slate-200 dark:border-slate-700 shadow-md",
-          isRecording && "border-red-500/50 shadow-lg shadow-red-500/10"
+            ? "border-primary shadow-[0_0_30px_-5px_hsl(var(--primary)/0.3)]" 
+            : "border-border shadow-lg shadow-black/5 hover:border-primary/50",
+          isRecording && "border-destructive/50 shadow-[0_0_30px_-5px_hsl(var(--destructive)/0.3)]"
         )}
       >
         {/* Attachment Button */}
@@ -236,7 +235,7 @@ export const ChatInput = ({
           type="button"
           variant="ghost"
           size="icon"
-          className="h-10 w-10 rounded-xl text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex-shrink-0"
+          className="h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary flex-shrink-0 transition-colors"
           disabled={disabled}
         >
           <Paperclip className="w-5 h-5" />
@@ -261,8 +260,8 @@ export const ChatInput = ({
           className={cn(
             "flex-1 min-h-[44px] max-h-[200px] py-3 px-2 resize-none",
             "bg-transparent border-0 shadow-none focus-visible:ring-0",
-            "text-base placeholder:text-slate-400 dark:placeholder:text-slate-500",
-            "scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-600"
+            "text-base text-foreground placeholder:text-muted-foreground/70",
+            "scrollbar-thin scrollbar-thumb-border dark:scrollbar-thumb-muted"
           )}
           rows={1}
         />
@@ -274,7 +273,7 @@ export const ChatInput = ({
             variant="ghost"
             size="icon"
             onClick={clearMessage}
-            className="h-8 w-8 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 flex-shrink-0"
+            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary flex-shrink-0"
           >
             <X className="w-4 h-4" />
           </Button>
@@ -290,8 +289,8 @@ export const ChatInput = ({
           className={cn(
             "h-10 w-10 rounded-xl flex-shrink-0 transition-all duration-200",
             isRecording 
-              ? "bg-red-100 dark:bg-red-900/30 text-red-500 hover:bg-red-200 dark:hover:bg-red-900/50 animate-pulse" 
-              : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              ? "bg-destructive/10 text-destructive hover:bg-destructive/20 animate-pulse" 
+              : "text-muted-foreground hover:text-primary hover:bg-primary/10"
           )}
         >
           {isRecording ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
@@ -305,8 +304,8 @@ export const ChatInput = ({
           className={cn(
             "h-10 rounded-xl flex-shrink-0 transition-all duration-300",
             hasContent 
-              ? "w-10 bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-700 hover:to-blue-700 text-white shadow-lg shadow-violet-500/25" 
-              : "w-10 bg-slate-100 dark:bg-slate-800 text-slate-400"
+              ? "w-10 bg-gradient-to-br from-primary to-violet-600 text-primary-foreground shadow-lg hover:shadow-primary/25 hover:scale-105" 
+              : "w-10 bg-secondary text-muted-foreground"
           )}
         >
           <ArrowUp className="w-5 h-5" />

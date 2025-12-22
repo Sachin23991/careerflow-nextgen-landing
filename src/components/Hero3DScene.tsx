@@ -34,19 +34,24 @@ function ResponsiveGradientBg() {
     uniform float uTime;
     
     void main() {
-      vec3 c1 = vec3(0.4, 0.3, 0.65);
-      vec3 c2 = vec3(0.6, 0.4, 0.8);
-      vec3 c3 = vec3(0.95, 0.6, 0.98);
-      vec3 c4 = vec3(0.35, 0.7, 0.95);
+      // Royal Theme Colors
+      vec3 c1 = vec3(0.95, 0.97, 1.0); // Cool White base
+      vec3 c2 = vec3(0.90, 0.94, 0.99); // Soft Blue-White
+      vec3 c3 = vec3(0.4, 0.2, 0.9);   // Royal Purple accent
+      vec3 c4 = vec3(0.1, 0.4, 0.8);   // Deep Blue accent
       
       float m1 = sin(vUv.x * 1.5 + uTime * 0.08) * 0.5 + 0.5;
       float m2 = cos(vUv.y * 1.2 - uTime * 0.06) * 0.5 + 0.5;
       
+      // Mix primarily light colors for background
       vec3 color = mix(c1, c2, m1);
-      color = mix(color, c3, m2 * 0.5);
-      color = mix(color, c4, vUv.x * 0.3);
       
-      gl_FragColor = vec4(color, 0.3);
+      // Add subtle royal accents just at edges/waves
+      float accentMix = smoothstep(0.3, 0.7, m2 * vUv.x);
+      color = mix(color, c3, accentMix * 0.15); // Very subtle purple tint
+      color = mix(color, c4, vUv.y * 0.1);      // Very subtle blue tint
+      
+      gl_FragColor = vec4(color, 1.0); // Solid opaque background for better text contrast
     }
   `;
 
@@ -91,7 +96,7 @@ function CareerShape({
 
   const geometry = useMemo(() => {
     const subdivisions = isMobile ? 1 : 2;
-    switch(shapeType) {
+    switch (shapeType) {
       case 'crystal': return <octahedronGeometry args={[1, 0]} />;
       case 'ring': return <torusGeometry args={[0.9, 0.35, 12, 24]} />;
       case 'knot': return <torusKnotGeometry args={[0.7, 0.22, 60, 12]} />;
@@ -105,13 +110,13 @@ function CareerShape({
   useFrame((state) => {
     if (meshRef.current && groupRef.current) {
       const time = state.clock.elapsedTime;
-      
+
       meshRef.current.rotation.y = time * 0.25 + delay;
       meshRef.current.rotation.x = Math.sin(time * 0.3 + delay) * 0.2;
-      
+
       const scale = hovered ? 1.15 : 1;
       meshRef.current.scale.lerp(new THREE.Vector3(scale, scale, scale), 0.1);
-      
+
       groupRef.current.position.y = position[1] + Math.sin(time * 0.7 + delay) * 0.25;
     }
   });
@@ -177,19 +182,19 @@ function DistributedParticles({ isMobile }: any) {
     const count = isMobile ? 40 : 80;
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
-    
+
     // Distribute across entire viewport
     for (let i = 0; i < count; i++) {
       pos[i * 3] = (Math.random() - 0.5) * viewport.width * 2;
       pos[i * 3 + 1] = (Math.random() - 0.5) * viewport.height * 2;
       pos[i * 3 + 2] = (Math.random() - 0.5) * 15;
-      
+
       const color = new THREE.Color().setHSL(0.6 + Math.random() * 0.2, 0.65, 0.6);
       col[i * 3] = color.r;
       col[i * 3 + 1] = color.g;
       col[i * 3 + 2] = color.b;
     }
-    
+
     return { positions: pos, colors: col };
   }, [viewport, isMobile]);
 
@@ -205,11 +210,11 @@ function DistributedParticles({ isMobile }: any) {
         <bufferAttribute attach="attributes-position" count={positions.length / 3} array={positions} itemSize={3} />
         <bufferAttribute attach="attributes-color" count={colors.length / 3} array={colors} itemSize={3} />
       </bufferGeometry>
-      <pointsMaterial 
-        size={isMobile ? 0.12 : 0.18} 
-        vertexColors 
-        sizeAttenuation 
-        transparent 
+      <pointsMaterial
+        size={isMobile ? 0.12 : 0.18}
+        vertexColors
+        sizeAttenuation
+        transparent
         opacity={0.65}
         blending={THREE.AdditiveBlending}
       />
@@ -220,11 +225,11 @@ function DistributedParticles({ isMobile }: any) {
 // Floating orbs distributed across edges
 function EdgeOrbs({ isMobile }: any) {
   const { viewport } = useThree();
-  
+
   const orbs = useMemo(() => {
     const w = viewport.width / 2;
     const h = viewport.height / 2;
-    
+
     return [
       { pos: [-w * 0.8, h * 0.7, -4] as [number, number, number], color: '#a78bfa', size: 0.35 },
       { pos: [w * 0.8, -h * 0.7, -5] as [number, number, number], color: '#60a5fa', size: 0.4 },
@@ -288,7 +293,7 @@ const FullViewportCareerScene = () => {
       setIsMobile(width < 768);
       setIsTablet(width >= 768 && width < 1024);
     };
-    
+
     checkDevice();
     window.addEventListener('resize', checkDevice);
     return () => window.removeEventListener('resize', checkDevice);
@@ -317,8 +322,9 @@ const FullViewportCareerScene = () => {
 
   const positions = getPositions();
   const shapes = ['crystal', 'ring', 'knot', 'capsule', 'diamond', 'star'];
-  const colors = ['#667eea', '#764ba2', '#f093fb', '#4facfe', '#ffa751', '#34d399'];
-  const labels = ['AI & ML', 'Leadership', 'Creative', 'Engineering', 'Strategy', 'Analytics'];
+  // Jewel Tones: Sapphire, Amethyst, Gold, Sky, Emerald, Ruby
+  const colors = ['#1e40af', '#7e22ce', '#b45309', '#0284c7', '#059669', '#be123c'];
+  const labels = ['AI & ML', 'Leadership', 'Success', 'Engineering', 'Strategy', 'Analytics'];
 
   return (
     <div className="fixed inset-0 -z-10 bg-white">
@@ -326,24 +332,24 @@ const FullViewportCareerScene = () => {
         dpr={[1, isTablet ? 1.5 : 2]}
         performance={{ min: 0.5 }}
         camera={{ position: [0, 0, 12], fov: 50 }}
-        gl={{ 
+        gl={{
           antialias: !isMobile,
           powerPreference: "high-performance",
           alpha: true,
         }}
       >
         <color attach="background" args={['#ffffff']} />
-        
+
         {/* Adaptive performance */}
         <AdaptiveDpr pixelated />
         <AdaptiveEvents />
-        
+
         {/* Lighting */}
         <ambientLight intensity={0.5} />
         <directionalLight position={[8, 8, 5]} intensity={0.6} />
         <pointLight position={[-8, 8, 5]} intensity={0.35} color="#a78bfa" />
         <pointLight position={[8, -8, -5]} intensity={0.35} color="#60a5fa" />
-        
+
         <Environment resolution={64} preset="city" />
 
         {/* Full viewport background */}

@@ -27,16 +27,16 @@ const CTA = () => {
           </div>
 
           {/* Heading */}
-          <h2 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight">
+          <h2 className="text-4xl md:text-5xl lg:text-6xl font-extrabold leading-tight tracking-tight text-foreground">
             Ready to Transform
-            <span className="block bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent">
+            <span className="block bg-gradient-to-r from-primary via-violet-600 to-accent bg-clip-text text-transparent pb-2 drop-shadow-sm">
               Your Career Journey?
             </span>
           </h2>
 
           {/* Description */}
-          <p className="text-xl text-muted-foreground max-w-2xl mx-auto font-bold">
-            Join thousands of professionals who are already accelerating their careers with CareerFlow. 
+          <p className="text-xl text-foreground/80 max-w-2xl mx-auto font-medium leading-relaxed">
+            Join thousands of professionals who are already accelerating their careers with CareerFlow.
             Start your journey today — it's completely free to get started.
           </p>
 

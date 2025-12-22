@@ -4,81 +4,107 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  /* lighter sky-blue tint */
-  background: linear-gradient(180deg, var(--background, #f8fafc) 0%, rgba(125,211,252,0.06) 100%);
+  background: var(--background);
+  /* Subtle royal gradient overlay */
+  background-image:
+    radial-gradient(circle at top right, hsl(var(--primary) / 0.05), transparent 40%),
+    radial-gradient(circle at bottom left, hsl(var(--accent) / 0.03), transparent 40%);
 }
 
 .card {
   max-width: 720px;
   width: 100%;
-  padding: 32px;
-  border-radius: 12px;
-  box-shadow: 0 8px 30px rgba(2,6,23,0.08);
-  background: white;
+  padding: 40px;
+  border-radius: 24px;
+  /* Royal Card: Solid with subtle border */
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow:
+    0 20px 40px -5px rgba(0, 0, 0, 0.1),
+    0 0 0 1px rgba(0, 0, 0, 0.02);
 }
 
 .welcomeContent {
   text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 24px;
   align-items: center;
 }
 
 .logoBox {
-  height: 80px;
-  width: 80px;
+  height: 96px;
+  width: 96px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 16px;
-  /* lighter sky-blue gradient */
-  background: linear-gradient(135deg, #e0f7ff, #bae6fd);
-  /* softer shadow tint */
-  box-shadow: 0 6px 18px rgba(125,211,252,0.12);
+  border-radius: 28px;
+  /* Gold/Royal Gradient */
+  background: var(--gradient-primary);
+  box-shadow: var(--glow-primary);
+  margin-bottom: 16px;
 }
 
-.titleBlock { margin-top: 6px; }
+.titleBlock {
+  margin-top: 6px;
+}
 
 .title {
-  font-size: 2.25rem;
-  font-weight: 700;
+  font-size: 2.5rem;
+  font-weight: 800;
   margin: 0;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
 }
 
 .subtitle {
   margin: 0;
-  color: #6b7280;
-  font-size: 1rem;
+  color: var(--primary);
+  font-weight: 600;
+  font-size: 1.125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .description {
-  color: #6b7280;
+  color: var(--muted-foreground);
   max-width: 520px;
   margin: 0 auto;
-  font-size: 1rem;
-  line-height: 1.4;
+  font-size: 1.125rem;
+  line-height: 1.6;
 }
 
-.startButtonWrap { padding-top: 12px; }
+.startButtonWrap {
+  padding-top: 16px;
+}
 
 .startButton {
-  gap: 8px;
-  /* enforce lighter sky-blue button (use !important to override component defaults) */
-  background: #7dd3fc !important;
-  color: #100e0e !important;
+  gap: 12px;
+  height: 56px;
+  padding-left: 32px;
+  padding-right: 32px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  transition: all 0.3s ease;
+
+  /* Royal Button Styles */
+  background: var(--primary) !important;
+  color: var(--primary-foreground) !important;
   border: none !important;
-  box-shadow: 0 12px 30px rgba(125,211,252,0.12) !important;
+  box-shadow: var(--glow-primary) !important;
 }
+
 .startButton:hover {
-  /* gentle darker sky-blue on hover */
-  background: #60c6f8 !important;
+  transform: translateY(-2px);
+  filter: brightness(1.1);
+  box-shadow: 0 15px 40px -5px hsl(var(--primary) / 0.5) !important;
 }
 
 .poweredBy {
-  margin-top: 12px;
-  color: #9ca3af;
+  margin-top: 24px;
+  color: var(--muted-foreground);
   font-size: 0.875rem;
+  opacity: 0.8;
 }
 
 /* Chat view styles */
@@ -86,14 +112,17 @@
   height: 100vh;
   display: flex;
   flex-direction: column;
-  /* subtle light sky-blue tint */
-  background: linear-gradient(180deg, var(--background, #ffffff) 0%, rgba(125,211,252,0.03) 100%);
+  background: var(--background);
 }
 
 .header {
-  border-bottom: 1px solid rgba(15,23,42,0.04);
-  backdrop-filter: blur(6px);
-  background: rgba(255,255,255,0.6);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.8);
+}
+
+:global(.dark) .header {
+  background: rgba(10, 10, 15, 0.8);
 }
 
 .headerLogo {
@@ -102,10 +131,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
-  /* make header logo light sky-blue instead of dark */
-  background: linear-gradient(135deg, #2e93d6, #1d87c0);
-  box-shadow: 0 4px 12px rgba(125,211,252,0.08);
+  border-radius: 12px;
+  background: var(--primary);
+  box-shadow: var(--glow-primary);
 }
 
 /* Messages container area */
@@ -116,7 +144,11 @@
 
 /* Footer / input area */
 .footer {
-  border-top: 1px solid rgba(15,23,42,0.04);
-  backdrop-filter: blur(6px);
-  background: rgba(255,255,255,0.6);
+  border-top: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.8);
+}
+
+:global(.dark) .footer {
+  background: rgba(10, 10, 15, 0.8);
 }

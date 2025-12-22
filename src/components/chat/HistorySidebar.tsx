@@ -29,7 +29,7 @@ export const HistorySidebar = ({ user, currentSessionId, onSelectSession }: Hist
     if (!user) return;
     const sessionsRef = collection(db, 'users', user.uid, 'sessions');
     const q = query(sessionsRef, orderBy('createdAt', 'desc'));
-    
+
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const userSessions = snapshot.docs.map(doc => ({
         id: doc.id,
@@ -42,14 +42,14 @@ export const HistorySidebar = ({ user, currentSessionId, onSelectSession }: Hist
       console.error("Error loading sessions: ", error);
       setLoading(false);
     });
-    
+
     return () => unsubscribe();
   }, [user]);
 
   const handleDeleteSession = async (e: React.MouseEvent, sessionId: string) => {
     e.stopPropagation();
     if (!user) return;
-    
+
     if (window.confirm("Are you sure you want to delete this chat history?")) {
       try {
         await deleteDoc(doc(db, 'users', user.uid, 'sessions', sessionId));
@@ -71,7 +71,7 @@ export const HistorySidebar = ({ user, currentSessionId, onSelectSession }: Hist
   const handleSaveRename = async (e: React.MouseEvent, sessionId: string) => {
     e.stopPropagation();
     if (!user || !editTitle.trim()) return;
-    
+
     try {
       await updateDoc(doc(db, 'users', user.uid, 'sessions', sessionId), {
         title: editTitle.trim()
@@ -90,12 +90,12 @@ export const HistorySidebar = ({ user, currentSessionId, onSelectSession }: Hist
   };
 
   return (
-    <aside className="w-72 h-full bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col">
+    <aside className="w-72 h-full bg-sidebar border-r border-sidebar-border flex flex-col">
       {/* New Chat Button */}
       <div className="p-4">
-        <Button 
+        <Button
           onClick={() => onSelectSession(null)}
-          className="w-full justify-start gap-2 bg-gradient-to-r from-violet-600 to-blue-600 hover:from-violet-700 hover:to-blue-700"
+          className="w-full justify-start gap-2 bg-gradient-primary shadow-md hover:opacity-90 transition-opacity"
         >
           <PlusCircle className="w-4 h-4" />
           New Chat
@@ -104,28 +104,28 @@ export const HistorySidebar = ({ user, currentSessionId, onSelectSession }: Hist
 
       {/* History Section */}
       <div className="flex-1 overflow-y-auto px-3">
-        <h3 className="px-3 py-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+        <h3 className="px-3 py-2 text-xs font-bold text-muted-foreground uppercase tracking-widest opacity-70">
           History
         </h3>
-        
+
         {loading && (
-          <p className="px-3 py-2 text-sm text-slate-500">Loading...</p>
+          <p className="px-3 py-2 text-sm text-muted-foreground">Loading...</p>
         )}
-        
+
         <div className="space-y-1">
           {sessions.map(session => (
             <div
               key={session.id}
               onClick={() => !editingId && onSelectSession(session.id)}
               className={cn(
-                "group flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer transition-all",
+                "group flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer transition-all border border-transparent",
                 currentSessionId === session.id
-                  ? "bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300"
-                  : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
+                  ? "bg-sidebar-accent text-sidebar-accent-foreground border-sidebar-border font-medium shadow-sm"
+                  : "hover:bg-sidebar-accent/50 text-sidebar-foreground/80 hover:text-sidebar-foreground"
               )}
             >
               <MessageSquare className="w-4 h-4 flex-shrink-0 opacity-60" />
-              
+
               {editingId === session.id ? (
                 // Edit Mode
                 <div className="flex-1 flex items-center gap-1" onClick={e => e.stopPropagation()}>
@@ -133,7 +133,7 @@ export const HistorySidebar = ({ user, currentSessionId, onSelectSession }: Hist
                     type="text"
                     value={editTitle}
                     onChange={(e) => setEditTitle(e.target.value)}
-                    className="flex-1 px-2 py-1 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded focus:outline-none focus:ring-2 focus:ring-violet-500"
+                    className="flex-1 px-2 py-1 text-sm bg-background border border-input rounded focus:outline-none focus:ring-1 focus:ring-primary"
                     autoFocus
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleSaveRename(e as any, session.id);
@@ -143,7 +143,7 @@ export const HistorySidebar = ({ user, currentSessionId, onSelectSession }: Hist
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-7 w-7 text-green-600 hover:text-green-700 hover:bg-green-100"
+                    className="h-7 w-7 text-green-600 hover:text-green-700 hover:bg-green-100/50"
                     onClick={(e) => handleSaveRename(e, session.id)}
                   >
                     <Check className="w-4 h-4" />
@@ -151,7 +151,7 @@ export const HistorySidebar = ({ user, currentSessionId, onSelectSession }: Hist
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-7 w-7 text-slate-500 hover:text-slate-700 hover:bg-slate-100"
+                    className="h-7 w-7 text-muted-foreground hover:text-foreground hover:bg-secondary"
                     onClick={handleCancelRename}
                   >
                     <X className="w-4 h-4" />
@@ -161,13 +161,13 @@ export const HistorySidebar = ({ user, currentSessionId, onSelectSession }: Hist
                 // Display Mode
                 <>
                   <span className="flex-1 truncate text-sm">{session.title}</span>
-                  
+
                   {/* Action Buttons - Show on Hover */}
                   <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                     <Button
                       size="icon"
                       variant="ghost"
-                      className="h-7 w-7 text-slate-500 hover:text-violet-600 hover:bg-violet-100"
+                      className="h-7 w-7 text-muted-foreground hover:text-primary hover:bg-primary/10"
                       onClick={(e) => handleStartRename(e, session)}
                     >
                       <Pencil className="w-3.5 h-3.5" />
@@ -175,7 +175,7 @@ export const HistorySidebar = ({ user, currentSessionId, onSelectSession }: Hist
                     <Button
                       size="icon"
                       variant="ghost"
-                      className="h-7 w-7 text-slate-500 hover:text-red-600 hover:bg-red-100"
+                      className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                       onClick={(e) => handleDeleteSession(e, session.id)}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -186,9 +186,9 @@ export const HistorySidebar = ({ user, currentSessionId, onSelectSession }: Hist
             </div>
           ))}
         </div>
-        
+
         {!loading && sessions.length === 0 && (
-          <p className="px-3 py-4 text-sm text-slate-500 text-center">
+          <p className="px-3 py-4 text-sm text-muted-foreground text-center">
             No history yet.
           </p>
         )}

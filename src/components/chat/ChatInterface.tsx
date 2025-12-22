@@ -210,11 +210,13 @@ Speaking Session Rules:
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const loadedMessages = snapshot.docs.map(doc => {
         const data = doc.data();
+        // Safely handle missing/null timestamps (serverTimestamp may be pending)
+        const ts = data.timestamp as Timestamp | null | undefined;
         return {
           id: doc.id,
           role: data.role,
           content: data.content,
-          timestamp: (data.timestamp as Timestamp).toDate(), 
+          timestamp: ts ? ts.toDate() : new Date(), 
         };
       });
       

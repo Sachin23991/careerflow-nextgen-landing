@@ -24,7 +24,7 @@ const Hero = () => {
       }>
         <Hero3DScene />
       </Suspense>
-      
+
       {/* Animated Background Elements */}
       <div className="absolute inset-0 overflow-hidden opacity-20">
         <div className="absolute top-20 left-10 w-72 h-72 bg-primary/20 rounded-full blur-3xl animate-float"></div>
@@ -35,7 +35,7 @@ const Hero = () => {
       <div className="container mx-auto px-4 py-12 relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
           {/* Left Content */}
-          <motion.div 
+          <motion.div
             className="space-y-8"
             initial={{ opacity: 0, x: -50 }}
             animate={{ opacity: 1, x: 0 }}
@@ -43,19 +43,19 @@ const Hero = () => {
           >
             <div className="inline-block">
               <span className="px-4 py-2 rounded-full bg-secondary/10 text-secondary border border-secondary/20 text-sm font-semibold">
-                 Your Career Journey Starts Here
+                Your Career Journey Starts Here
               </span>
             </div>
-            
-            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold leading-tight">
+
+            <h1 className="text-5xl md:text-6xl lg:text-7xl font-extrabold leading-tight tracking-tight">
               Unlock Your
-              <span className="block bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent font-bold">
+              <span className="block bg-gradient-to-r from-primary via-violet-600 to-accent bg-clip-text text-transparent pb-2 drop-shadow-sm">
                 Career Potential
               </span>
             </h1>
 
-            <p className="text-xl text-muted-foreground max-w-xl font-bold">
-              Your all-in-one platform for career guidance, mentorship, job discovery, and skill development. 
+            <p className="text-xl text-foreground/80 max-w-xl font-medium leading-relaxed">
+              Your all-in-one platform for career guidance, mentorship, job discovery, and skill development.
               Connect with mentors, build your resume, and chart your path to success with AI-powered insights.
             </p>
 
@@ -93,26 +93,26 @@ const Hero = () => {
                   transition={{ duration: 0.6, delay: 0.8 + index * 0.1 }}
                   whileHover={{ y: -5, transition: { duration: 0.2 } }}
                 >
-                  <div className={`text-3xl font-bold ${stat.color}`}>{stat.value}</div>
-                  <div className="text-sm text-muted-foreground font-bold">{stat.label}</div>
+                  <div className={`text-4xl font-extrabold tracking-tight ${stat.color} drop-shadow-sm`}>{stat.value}</div>
+                  <div className="text-sm text-foreground/70 font-bold uppercase tracking-wide mt-1">{stat.label}</div>
                 </motion.div>
               ))}
             </div>
           </motion.div>
 
           {/* Right Illustration */}
-          <motion.div 
+          <motion.div
             className="relative flex justify-center items-center"
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.8, delay: 0.3 }}
           >
-             {/* Overlay animation */}
-             <motion.div 
-               className="hero-image-overlay rounded-2xl"
-               animate={{ scale: [1, 1.03, 1] }}
-               transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-             />
+            {/* Overlay animation */}
+            <motion.div
+              className="hero-image-overlay rounded-2xl"
+              animate={{ scale: [1, 1.03, 1] }}
+              transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+            />
 
             <img
               src={heroRight}
@@ -127,9 +127,9 @@ const Hero = () => {
                 drop-shadow-[0_24px_48px_rgba(0,0,0,0.25)]
               "
             />
-           </motion.div>
-         </div>
-       </div>
+          </motion.div>
+        </div>
+      </div>
 
       {/* Scroll Indicator */}
       <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 animate-bounce">
