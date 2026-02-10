@@ -1,141 +1,209 @@
 import { Button } from "@/components/ui/button";
 import { Menu, X } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import './navbar.css';
-import { Link } from "react-router-dom";
+import { motion, AnimatePresence, useMotionValueEvent, useScroll } from "framer-motion";
+
 const Navbar = () => {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const lastScrollY = useRef(0);
+  const { scrollY } = useScroll();
 
-  useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  // Hide on scroll down, show on scroll up
+  useMotionValueEvent(scrollY, "change", (latest) => {
+    const diff = latest - lastScrollY.current;
+    setScrolled(latest > 10);
+    if (latest > 100) {
+      setHidden(diff > 5);
+    } else {
+      setHidden(false);
+    }
+    lastScrollY.current = latest;
+  });
 
   const navLinks = [
     { name: "Features", href: "#features" },
     { name: "How It Works", href: "#how-it-works" },
-    { name: "About", href: "#about" },
-    { name: "Contact", href: "#contact" },
+    { name: "Testimonials", href: "#testimonials" },
   ];
 
   return (
     <motion.nav
-      className={`navbar w-full z-50 bg-background/80 backdrop-blur-lg border-b border-border transition-all duration-300 ${scrolled ? 'navbar--scrolled' : ''}`}
-      initial={{ y: -20 }}
-      animate={{ y: 0 }}
-      style={{
-        boxShadow: scrolled ? '0 4px 20px hsl(var(--primary) / 0.1)' : 'none'
-      }}
+      className="fixed top-0 left-0 right-0 z-50"
+      initial={{ y: -80 }}
+      animate={{ y: hidden ? -80 : 0 }}
+      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+      style={{ height: "var(--navbar-height)" }}
     >
-      {/* Use grid container: left (logo), center (links), right (CTAs + mobile button) */}
-      <div className="container mx-auto px-4 navbar__container flex-wrap">
-        {/* left */}
-        <div className="navbar__left">
-          <motion.div
-            className="flex items-center navbar__logo"
-            whileHover={{ scale: 1.03 }}
-            transition={{ duration: 0.2 }}
-          >
-            <motion.img
-              src="/logo.png"
-              alt="CareerFlow logo"
-              className="w-8 h-8 rounded-lg object-contain navbar__logo-icon"
-              initial={{ rotate: 0 }}
-              animate={{ rotate: 360 }}
-              transition={{ repeat: Infinity, duration: 12, ease: "linear" }} // slower rotation for battery
-              whileHover={{ scale: 1.05 }}
-            />
-            <span className="text-lg font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent navbar__brand">
-              CareerFlow
-            </span>
-          </motion.div>
-        </div>
+      {/* Background layer – animated opacity */}
+      <motion.div
+        className="absolute inset-0"
+        initial={{ opacity: 0 }}
+        animate={{
+          opacity: scrolled ? 1 : 0,
+          backdropFilter: scrolled ? "blur(20px) saturate(180%)" : "blur(0px)",
+        }}
+        transition={{ duration: 0.3 }}
+        style={{
+          background: scrolled
+            ? "color-mix(in srgb, var(--background) 72%, transparent)"
+            : "transparent",
+          borderBottom: scrolled ? "1px solid color-mix(in srgb, var(--foreground) 6%, transparent)" : "1px solid transparent",
+        }}
+      />
 
-        {/* center (desktop only) */}
-        <div className="navbar__center hidden md:flex items-center nav-links">
-          {navLinks.map((link, index) => (
+      <div className="relative max-w-[1120px] mx-auto px-6 md:px-10 h-full grid grid-cols-[auto_1fr_auto] items-center gap-4">
+        {/* Logo with animated entrance */}
+        <motion.a
+          href="/"
+          className="flex items-center gap-2"
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ delay: 0.1, duration: 0.5 }}
+        >
+          <motion.img
+            src="/logo.png"
+            alt="CareerFlow"
+            className="w-7 h-7 rounded-md object-contain"
+            whileHover={{ scale: 1.1, rotate: 5 }}
+            transition={{ type: "spring", stiffness: 300 }}
+          />
+          <motion.span
+            className="font-bold text-lg text-foreground tracking-tight"
+            animate={{
+              fontSize: scrolled ? "1rem" : "1.125rem",
+            }}
+            transition={{ duration: 0.3 }}
+          >
+            CareerFlow
+          </motion.span>
+        </motion.a>
+
+        {/* Center nav links with animated hover underline */}
+        <div className="hidden md:flex items-center justify-center gap-8">
+          {navLinks.map((link, i) => (
             <motion.a
               key={link.name}
               href={link.href}
-              // Added dark:text-white so link becomes visible in dark mode
-              className="text-foreground/80 hover:text-foreground transition-colors font-medium relative nav-link dark:text-white"
+              className="nav-link-animated relative text-foreground/50 hover:text-foreground text-[0.8125rem] font-medium transition-colors py-1"
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.05 }}
-              whileHover={{ scale: 1.03 }}
+              transition={{ delay: 0.15 + i * 0.05, duration: 0.4 }}
             >
               {link.name}
-              <motion.div
-                className="absolute bottom-0 left-0 w-full h-0.5 bg-primary"
-                initial={{ scaleX: 0 }}
-                whileHover={{ scaleX: 1 }}
-                transition={{ duration: 0.18 }}
-              />
             </motion.a>
           ))}
         </div>
 
-        {/* right: CTAs + mobile menu button */}
-        <div className="navbar__right flex items-center gap-4">
-          <div className="hidden md:flex items-center space-x-4 cta-buttons">
-            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.98 }}>
-              <Button variant="ghost" onClick={() => navigate('/login')}>Sign In</Button>
-            </motion.div>
-            <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.98 }}>
-              <Button variant="hero" size="lg" onClick={() => navigate('/login')}>
+        {/* Right CTA */}
+        <div className="flex items-center gap-2">
+          <motion.div
+            className="hidden md:flex items-center gap-2"
+            initial={{ opacity: 0, x: 10 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.3, duration: 0.5 }}
+          >
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-sm font-medium text-foreground/60 hover:text-foreground hover:bg-transparent transition-colors"
+              onClick={() => navigate("/login")}
+            >
+              Sign In
+            </Button>
+            <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }}>
+              <Button
+                variant="default"
+                size="sm"
+                className="text-sm font-medium rounded-full px-5 bg-foreground text-background hover:bg-foreground/90 transition-all"
+                onClick={() => navigate("/login")}
+              >
                 Get Started
               </Button>
             </motion.div>
-          </div>
+          </motion.div>
 
           <motion.button
-            className="md:hidden p-2 rounded-lg hover:bg-accent transition-colors mobile-menu-button"
+            className="md:hidden p-1.5 rounded-lg text-foreground hover:bg-foreground/5 transition-colors"
             onClick={() => setIsOpen(!isOpen)}
-            whileTap={{ scale: 0.9 }}
             aria-expanded={isOpen}
-            aria-label={isOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-label={isOpen ? "Close menu" : "Open menu"}
+            whileTap={{ scale: 0.9 }}
           >
-            <motion.div
-              animate={{ rotate: isOpen ? 90 : 0 }}
-              transition={{ duration: 0.2 }}
-            >
-              {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </motion.div>
+            <AnimatePresence mode="wait">
+              {isOpen ? (
+                <motion.div
+                  key="close"
+                  initial={{ rotate: -90, opacity: 0 }}
+                  animate={{ rotate: 0, opacity: 1 }}
+                  exit={{ rotate: 90, opacity: 0 }}
+                  transition={{ duration: 0.15 }}
+                >
+                  <X className="w-5 h-5" />
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="menu"
+                  initial={{ rotate: 90, opacity: 0 }}
+                  animate={{ rotate: 0, opacity: 1 }}
+                  exit={{ rotate: -90, opacity: 0 }}
+                  transition={{ duration: 0.15 }}
+                >
+                  <Menu className="w-5 h-5" />
+                </motion.div>
+              )}
+            </AnimatePresence>
           </motion.button>
         </div>
       </div>
 
-      {/* Mobile Menu */}
+      {/* Mobile Menu – slide down */}
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            className="md:hidden pb-4 space-y-4 mobile-menu w-full px-4"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.25 }}
+            className="md:hidden overflow-hidden"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+            style={{
+              background: "color-mix(in srgb, var(--background) 95%, transparent)",
+              backdropFilter: "blur(20px)",
+              borderBottom: "1px solid color-mix(in srgb, var(--foreground) 6%, transparent)",
+            }}
           >
-            {navLinks.map((link) => (
-              <a
-                key={link.name}
-                href={link.href}
-                // Added dark:text-white for mobile menu links
-                className="block text-foreground/80 hover:text-foreground transition-colors font-medium py-2 dark:text-white"
-                onClick={() => setIsOpen(false)}
+            <div className="flex flex-col gap-1 px-6 py-4">
+              {navLinks.map((link, i) => (
+                <motion.a
+                  key={link.name}
+                  href={link.href}
+                  className="text-foreground/70 hover:text-foreground font-medium py-3 px-3 rounded-xl hover:bg-foreground/5 transition-colors text-sm"
+                  onClick={() => setIsOpen(false)}
+                  initial={{ opacity: 0, x: -15 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: i * 0.05, duration: 0.3 }}
+                >
+                  {link.name}
+                </motion.a>
+              ))}
+            </div>
+            <div className="flex flex-col gap-2 px-6 pb-6 pt-3 border-t"
+              style={{ borderColor: "color-mix(in srgb, var(--foreground) 6%, transparent)" }}
+            >
+              <Button
+                variant="ghost"
+                className="w-full justify-center text-sm"
+                onClick={() => { setIsOpen(false); navigate("/login"); }}
               >
-                {link.name}
-              </a>
-            ))}
-            <div className="flex flex-col space-y-2 pt-4">
-              <Button variant="ghost" className="w-full" onClick={() => { setIsOpen(false); navigate('/login'); }}>Sign In</Button>
-              <Button variant="hero" size="lg" className="w-full" onClick={() => { setIsOpen(false); navigate('/login'); }}>
+                Sign In
+              </Button>
+              <Button
+                className="w-full justify-center text-sm rounded-full bg-foreground text-background"
+                onClick={() => { setIsOpen(false); navigate("/login"); }}
+              >
                 Get Started
               </Button>
             </div>

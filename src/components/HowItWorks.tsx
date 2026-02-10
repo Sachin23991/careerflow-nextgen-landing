@@ -1,169 +1,153 @@
-import { CheckCircle, ArrowRight } from "lucide-react";
-import { motion } from "framer-motion";
-import AnimatedSection from "@/components/AnimatedSection";
-import profileCreation from "@/assets/profile-creation.png"; // <-- existing import
-import discoverConnect from "@/assets/discover-connect.png"; // <-- existing import
-import learnGrow from "@/assets/learn-grow.png"; // <-- added import
-import achieveSucess from "@/assets/achieve-sucess.png"; // <-- added import (match asset name)
-
-// Add lazy + Suspense to reuse the full-page 3D background here
-import { lazy, Suspense } from "react";
-const Hero3DScene = lazy(() => import("@/components/Hero3DScene"));
+import { motion, useInView } from "framer-motion";
+import { useRef } from "react";
 
 const steps = [
 	{
 		number: "01",
 		title: "Create Your Profile",
 		description:
-			"Sign up and tell us about your career goals, skills, and interests. Our AI will help personalize your experience.",
-		color: "primary",
-		image: profileCreation, // <-- attach image to step 01
+			"Sign up and tell us about your goals, skills, and interests. Our AI personalizes your experience from day one.",
 	},
 	{
 		number: "02",
-		title: "Discover & Connect",
+		title: "Get Matched",
 		description:
-			"Find mentors, jobs, and opportunities tailored to you. Connect with the right people and resources.",
-		color: "secondary",
-		image: discoverConnect, // <-- attach image to step 02
+			"Discover mentors, jobs, and learning paths tailored to you. Connect with the right people and resources.",
 	},
 	{
 		number: "03",
 		title: "Learn & Grow",
 		description:
-			"Take assessments, build your resume, and access learning resources. Track your progress in real-time.",
-		color: "accent",
-		image: learnGrow, // <-- attach image to step 03
+			"Take assessments, build your resume, and sharpen skills. Track your progress in real-time.",
 	},
 	{
 		number: "04",
-		title: "Achieve Success",
+		title: "Land Your Dream Role",
 		description:
-			"Land your dream job, secure funding, or become a mentor yourself. Celebrate your milestones along the way.",
-		color: "primary",
-		image: achieveSucess, // <-- attach image to step 04
+			"Interview prep, salary negotiation, offer evaluation. We're with you every step of the way.",
 	},
 ];
 
+const stepVariants = {
+	hidden: { opacity: 0, y: 40 },
+	visible: (i: number) => ({
+		opacity: 1,
+		y: 0,
+		transition: {
+			delay: 0.3 + i * 0.18,
+			duration: 0.6,
+			ease: [0.16, 1, 0.3, 1],
+		},
+	}),
+};
+
+const circleVariants = {
+	hidden: { scale: 0, opacity: 0 },
+	visible: (i: number) => ({
+		scale: 1,
+		opacity: 1,
+		transition: {
+			delay: 0.35 + i * 0.18,
+			type: "spring",
+			stiffness: 200,
+			damping: 15,
+		},
+	}),
+};
+
 const HowItWorks = () => {
-	// Map logical color keys to explicit Tailwind classes so JIT/purge includes them
-	const gradientFromClass: Record<string, string> = {
-		primary: "from-primary",
-		secondary: "from-secondary",
-		accent: "from-accent",
-	};
-	const textColorClass: Record<string, string> = {
-		primary: "text-primary",
-		secondary: "text-secondary",
-		accent: "text-accent",
-	};
+	const sectionRef = useRef<HTMLElement>(null);
+	const isInView = useInView(sectionRef, { once: true, margin: "-80px" });
 
 	return (
-		<section
-			id="how-it-works"
-			className="py-24 px-4 bg-transparent relative overflow-hidden font-bold"
-		>
-			{/* Render shared 3D background (fixed & negative z in the component) */}
-			<Suspense fallback={null}>
-				<Hero3DScene />
-			</Suspense>
-
-			{/* Background Decoration (now transparent to allow 3D to show through) */}
-			<div className="absolute inset-0 opacity-20">
-				<div className="absolute top-20 right-10 w-96 h-96 bg-transparent rounded-full blur-3xl"></div>
-				<div className="absolute bottom-20 left-10 w-96 h-96 bg-transparent rounded-full blur-3xl"></div>
-			</div>
-
-			<div className="container mx-auto relative z-10">
+		<section id="how-it-works" className="py-28 md:py-36 px-6" ref={sectionRef}>
+			<div className="max-w-[1120px] mx-auto">
 				{/* Section Header */}
-				<AnimatedSection className="text-center mb-16 space-y-4">
-					<span className="px-4 py-2 rounded-full bg-secondary/10 text-secondary border border-secondary/20 text-sm font-semibold inline-block">
-						🎯 Simple Process
-					</span>
-					<h2 className="text-4xl md:text-5xl font-bold">
-						How
-						<span className="bg-gradient-to-r from-primary via-secondary to-accent bg-clip-text text-transparent">
-							CareerFlow
-						</span>
-						Works
-					</h2>
-					<p className="text-xl text-muted-foreground max-w-2xl mx-auto font-semibold">
-						Four simple steps to transform your career journey
+				<motion.div
+					className="text-center mb-16 md:mb-20"
+					initial={{ opacity: 0, y: 30 }}
+					animate={isInView ? { opacity: 1, y: 0 } : {}}
+					transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+				>
+					<p className="text-primary text-sm font-medium tracking-wide mb-4">
+						Simple Process
 					</p>
-				</AnimatedSection>
+					<h2 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-[-0.03em] leading-[1.08] text-foreground mb-5">
+						From sign-up to
+						<br className="hidden sm:block" />
+						<span className="text-foreground/30"> dream career.</span>
+					</h2>
+				</motion.div>
 
 				{/* Steps */}
-				<div className="max-w-5xl mx-auto space-y-8 px-2 sm:px-0">
-					{steps.map((step, index) => (
-						<AnimatedSection key={index} delay={index * 0.15}>
-							<motion.div whileHover={{ x: 6 }} transition={{ duration: 0.25 }}>
-								{/* Two-column layout: text (left) + image (right) on md+, stacked on small screens */}
-								<div className="grid gap-6 items-center grid-cols-1 md:grid-cols-2">
-									{/* Text/Card column (left) */}
-									<div className="group relative w-full">
-										<motion.div
-											className="flex items-start gap-6 p-8 rounded-2xl bg-card/50 backdrop-blur-sm border border-border/50 hover:border-border hover:shadow-glow-primary transition-all duration-300"
-											whileHover={{ scale: 1.02 }}
-										>
-											{/* Step Number */}
-											<motion.div
-												className={`flex-shrink-0 w-16 h-16 rounded-xl bg-gradient-to-br ${gradientFromClass[step.color] ?? 'from-primary'} to-accent flex items-center justify-center text-2xl font-bold text-white shadow-lg`}
-												whileHover={{ rotate: 360, scale: 1.05 }}
-												transition={{ duration: 0.6 }}
-											>
-												{step.number}
-											</motion.div>
+				<div className="relative max-w-5xl mx-auto">
+					{/* Connecting line – desktop */}
+					<div className="hidden md:block absolute top-[28px] left-[40px] right-[40px] h-px"
+						style={{ background: "var(--border)" }}
+					/>
+					{/* Animated progress line */}
+					<motion.div
+						className="hidden md:block absolute top-[28px] left-[40px] h-px origin-left"
+						style={{ background: "var(--primary)" }}
+						initial={{ width: 0 }}
+						animate={isInView ? { width: "calc(100% - 80px)" } : { width: 0 }}
+						transition={{ duration: 2, ease: [0.16, 1, 0.3, 1], delay: 0.6 }}
+					/>
 
-											{/* Content */}
-											<div className="flex-1 space-y-2">
-												<h3 className="text-2xl font-bold group-hover:text-primary transition-colors">
-													{step.title}
-												</h3>
-												<p className="text-muted-foreground leading-relaxed font-bold">
-													{step.description}
-												</p>
-											</div>
-
-											{/* Check Icon */}
-											<motion.div
-												initial={{ scale: 0 }}
-												whileInView={{ scale: 1 }}
-												transition={{ delay: 0.5, duration: 0.3 }}
-											>
-												<CheckCircle
-													className={`${textColorClass[step.color]} flex-shrink-0 w-6 h-6 opacity-50 group-hover:opacity-100 transition-opacity`}
-												/>
-											</motion.div>
-										</motion.div>
-									</div>
-
-									{/* Illustration column (right) - visible on all sizes; scales responsively */}
-									{step.image && (
-										<div className="flex justify-center md:justify-end">
-											<img
-												src={step.image}
-												alt={`${step.title} illustration`}
-												loading="lazy"
-												className="w-full max-w-xs sm:max-w-sm md:max-w-[288px] h-auto object-contain rounded-md shadow-sm"
-												style={{ transition: "transform 220ms ease" }}
-											/>
-										</div>
-									)}
-								</div>
-
-								{/* Connector Arrow */}
-								{index < steps.length - 1 && (
+					<div className="grid grid-cols-1 md:grid-cols-4 gap-10 md:gap-6">
+						{steps.map((step, index) => (
+							<motion.div
+								key={index}
+								custom={index}
+								variants={stepVariants}
+								initial="hidden"
+								animate={isInView ? "visible" : "hidden"}
+								className="flex flex-col items-center md:items-start md:text-left text-center"
+							>
+								{/* Step circle – spring bounce in */}
+								<motion.div
+									custom={index}
+									variants={circleVariants}
+									initial="hidden"
+									animate={isInView ? "visible" : "hidden"}
+									className="w-14 h-14 rounded-full flex items-center justify-center text-sm font-bold mb-6 relative z-10 cursor-default"
+									style={{
+										background: "var(--background)",
+										border: "2px solid var(--border)",
+										color: "var(--foreground)",
+									}}
+									whileHover={{
+										borderColor: "var(--primary)",
+										color: "var(--primary)",
+										scale: 1.1,
+										boxShadow: "0 0 20px rgba(37, 99, 235, 0.15)",
+									}}
+									transition={{ type: "spring", stiffness: 300 }}
+								>
+									{step.number}
+									{/* Pulse ring on hover */}
 									<motion.div
-										className="flex justify-center my-4"
-										animate={{ y: [0, 8, 0] }}
-										transition={{ duration: 2, repeat: Infinity }}
-									>
-										<ArrowRight className="w-8 h-8 text-muted-foreground/30" />
-									</motion.div>
-								)}
+										className="absolute inset-0 rounded-full"
+										style={{ border: "2px solid var(--primary)" }}
+										initial={{ scale: 1, opacity: 0 }}
+										whileHover={{
+											scale: 1.5,
+											opacity: [0, 0.3, 0],
+											transition: { duration: 1, repeat: Infinity },
+										}}
+									/>
+								</motion.div>
+
+								{/* Content */}
+								<h3 className="text-lg font-semibold text-foreground tracking-tight mb-2">
+									{step.title}
+								</h3>
+								<p className="text-foreground/50 text-sm leading-relaxed">
+									{step.description}
+								</p>
 							</motion.div>
-						</AnimatedSection>
-					))}
+						))}
+					</div>
 				</div>
 			</div>
 		</section>

@@ -13,11 +13,11 @@ const buttonVariants = cva(
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline: "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80 shadow-glow-secondary",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
+        ghost: "hover:bg-primary/15 hover:text-primary text-foreground font-medium",
         link: "text-primary underline-offset-4 hover:underline",
-        hero: "bg-gradient-primary text-primary-foreground hover:scale-105 transition-transform shadow-glow-primary font-semibold",
-        cta: "bg-gradient-secondary text-primary hover:scale-105 transition-transform shadow-glow-secondary font-semibold",
-        accent: "bg-gradient-accent text-accent-foreground hover:scale-105 transition-transform shadow-glow-accent font-semibold",
+        hero: "bg-primary text-white hover:bg-primary/90 hover:scale-105 transition-all shadow-lg font-semibold",
+        cta: "bg-accent text-white hover:bg-accent/90 hover:scale-105 transition-all shadow-lg font-semibold",
+        accent: "bg-gradient-to-r from-primary to-accent text-white hover:scale-105 transition-transform shadow-glow-accent font-semibold",
       },
       size: {
         default: "h-10 px-4 py-2",
@@ -35,7 +35,7 @@ const buttonVariants = cva(
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+  VariantProps<typeof buttonVariants> {
   asChild?: boolean;
 }
 

@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { MessageSquare, FileText, Search, Award, BookOpen, GraduationCap, Users, TrendingUp, Clock, Target } from 'lucide-react';
 import FeatureCard, { StatCard } from '../components/FeatureCard';
 import Sidebar from './Sidebar';
 import DashboardHeader from './DashboardHeader';
+import { useTheme } from '@/lib/theme-context';
+import ThemeSelector from '@/components/ThemeSelector';
 
 interface DashboardProps {
   onNavigate?: (tab: string) => void;
@@ -10,24 +12,8 @@ interface DashboardProps {
 
 export default function Dashboard({ onNavigate }: DashboardProps) {
   const [activeTab, setActiveTab] = useState<string>('dashboard');
-
-  // Theme state persisted to localStorage and applied to the document root
-  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
-    typeof window !== 'undefined' && localStorage.getItem('theme') === 'dark' ? 'dark' : 'light'
-  );
-
-  useEffect(() => {
-    if (typeof document !== 'undefined') {
-      if (theme === 'dark') {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-    }
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('theme', theme);
-    }
-  }, [theme]);
+  const { currentTheme, themeConfig } = useTheme();
+  const isDarkTheme = currentTheme === 'clean-modern';
 
   const handleTabChange = (tab: string) => {
     setActiveTab(tab);
@@ -41,7 +27,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       title: 'Career Assistant',
       description: 'Get instant answers to all your career-related questions with AI-powered guidance',
       action: 'Start Chat',
-      gradient: 'bg-blue-500',
+      gradient: isDarkTheme ? 'bg-sky-500' : 'bg-blue-500',
     },
     {
       id: 'resume-builder',
@@ -49,7 +35,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       title: 'Resume Builder',
       description: 'Create professional resumes with our easy-to-use builder and templates',
       action: 'Build Resume',
-      gradient: 'bg-green-500',
+      gradient: isDarkTheme ? 'bg-emerald-500' : 'bg-green-500',
     },
     {
       id: 'resume-analyzer',
@@ -57,7 +43,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       title: 'Resume Analyzer',
       description: 'Get detailed feedback and improvement suggestions for your resume',
       action: 'Analyze Now',
-      gradient: 'bg-purple-500',
+      gradient: isDarkTheme ? 'bg-violet-500' : 'bg-purple-500',
     },
     {
       id: 'job-finder',
@@ -65,7 +51,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       title: 'Job Finder',
       description: 'Discover job opportunities tailored to your skills and preferences',
       action: 'Find Jobs',
-      gradient: 'bg-orange-500',
+      gradient: isDarkTheme ? 'bg-amber-500' : 'bg-orange-500',
     },
     {
       id: 'scholarship-finder',
@@ -73,7 +59,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       title: 'Scholarship Finder',
       description: 'Find scholarships and funding opportunities for your education',
       action: 'Explore Scholarships',
-      gradient: 'bg-yellow-500',
+      gradient: isDarkTheme ? 'bg-yellow-400' : 'bg-yellow-500',
     },
     {
       id: 'course-recommender',
@@ -81,7 +67,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       title: 'Course Recommender',
       description: 'Get personalized course recommendations to boost your career',
       action: 'Get Recommendations',
-      gradient: 'bg-pink-500',
+      gradient: isDarkTheme ? 'bg-pink-500' : 'bg-pink-500',
     },
     {
       id: 'college-finder',
@@ -89,7 +75,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       title: 'College Finder',
       description: 'Find the perfect college that matches your career aspirations',
       action: 'Search Colleges',
-      gradient: 'bg-indigo-500',
+      gradient: isDarkTheme ? 'bg-indigo-400' : 'bg-indigo-500',
     },
     {
       id: 'mentorship',
@@ -97,7 +83,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       title: 'Mentorship',
       description: 'Connect with experienced mentors for personalized career guidance',
       action: 'Find Mentor',
-      gradient: 'bg-teal-500',
+      gradient: isDarkTheme ? 'bg-teal-400' : 'bg-teal-500',
     },
   ];
 
@@ -107,15 +93,29 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
     { label: 'Applications', value: '12', icon: TrendingUp, trend: '+5 this week' },
   ];
 
+  // Theme-aware background and text colors
+  const mainBg = isDarkTheme
+    ? 'bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900'
+    : 'bg-gradient-to-br from-gray-50 via-white to-blue-50';
+  const textPrimary = isDarkTheme ? 'text-white' : 'text-gray-900';
+  const textSecondary = isDarkTheme ? 'text-slate-300' : 'text-gray-600';
+  const ctaBg = isDarkTheme
+    ? 'bg-gradient-to-r from-sky-900 to-slate-800'
+    : 'bg-gradient-to-r from-gray-900 to-gray-800';
+
   return (
-    <>
+    <div className={`min-h-screen ${mainBg}`}>
       <Sidebar activeTab={activeTab} onTabChange={handleTabChange} />
-      <DashboardHeader theme={theme} setTheme={setTheme} />
-      <main className="ml-64 pt-20 p-8 min-h-screen bg-gray-50 dark:bg-gray-900">
+      <DashboardHeader />
+
+      {/* Theme Selector */}
+      <ThemeSelector position="floating" />
+
+      <main className="ml-64 pt-20 p-8 min-h-screen">
         <div className="space-y-8">
           <div>
-            <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Your Career Dashboard</h2>
-            <p className="text-gray-600 dark:text-gray-300">Track your progress and access all career tools in one place</p>
+            <h2 className={`text-3xl font-bold ${textPrimary} mb-2`}>Your Career Dashboard</h2>
+            <p className={textSecondary}>Track your progress and access all career tools in one place</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -125,7 +125,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
           </div>
 
           <div>
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6">Quick Access</h3>
+            <h3 className={`text-xl font-bold ${textPrimary} mb-6`}>Quick Access</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {features.map((feature) => (
                 <FeatureCard
@@ -137,15 +137,15 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
             </div>
           </div>
 
-          <div className="bg-gradient-to-r from-gray-900 to-gray-800 rounded-2xl p-8 text-white">
+          <div className={`${ctaBg} rounded-2xl p-8 text-white shadow-xl`}>
             <div className="max-w-2xl">
               <h3 className="text-2xl font-bold mb-2">Ready to take the next step?</h3>
-              <p className="text-gray-300 mb-6">
+              <p className={`${isDarkTheme ? 'text-slate-300' : 'text-gray-300'} mb-6`}>
                 Our AI-powered career assistant is here to help you navigate your career journey
               </p>
               <button
                 onClick={() => handleTabChange('chatbot')}
-                className="bg-white text-gray-900 px-6 py-3 rounded-lg font-medium hover:bg-gray-100 transition-colors duration-200"
+                className={`${isDarkTheme ? 'bg-sky-500 hover:bg-sky-400' : 'bg-white text-gray-900 hover:bg-gray-100'} px-6 py-3 rounded-lg font-medium transition-colors duration-200 shadow-lg`}
               >
                 Talk to Career Assistant
               </button>
@@ -153,6 +153,6 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
           </div>
         </div>
       </main>
-    </>
+    </div>
   );
 }

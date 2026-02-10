@@ -1,73 +1,114 @@
-# Welcome to your Lovable project
+# CareerFlow NextGen
 
-## Project info
+**Your All-in-One AI-Powered Career Development Platform**
 
-**URL**: https://lovable.dev/projects/309584b3-9910-47d0-9370-1d529cd6d322
+CareerFlow NextGen is a cutting-edge platform designed to accelerate your career growth. By combining advanced AI career guidance, an intelligent ATS-friendly resume builder, and robust mentorship connections, we help you navigate your professional journey with clarity and confidence.
 
-## How can I edit this code?
+![CareerFlow Hero](https://via.placeholder.com/1200x600?text=CareerFlow+NextGen+Preview)
 
-There are several ways of editing your application.
+## 🚀 Features
 
-**Use Lovable**
+### 🤖 AI Career Co-Pilot (Sancara AI)
+A 24/7 personalized career assistant powered by advanced AI.
+- **Smart Chat Interface:** Ask questions about interview prep, career transitions, or skill development.
+- **Session History:** Access past conversations from the sidebar.
+- **PDF Export:** Download your coaching sessions for offline reference.
+- **Customizable Experience:** Adjust animation speed and interaction settings.
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/309584b3-9910-47d0-9370-1d529cd6d322) and start prompting.
+### 📄 Intelligent Resume Builder
+Build professional, job-winning resumes in minutes.
+- **Step-by-Step Wizard:** Guided process for Stream, Degree, Job Role, Experience, and more.
+- **ATS Optimization:** Get instant feedback to ensure your resume passes Applicant Tracking Systems.
+- **Multiple Streams:** Specialized templates for Engineering, Design, Business, and more.
+- **Real-time Preview:** See changes individually as you edit.
+- **PDF Export:** Download high-quality, print-ready resumes.
 
-Changes made via Lovable will be committed automatically to this repo.
+### 👥 Mentorship & Networking
+- **Vetted Mentors:** Connect with industry experts who have been where you want to go.
+- **Community Events:** Join workshops, webinars, and networking sessions.
 
-**Use your preferred IDE**
+### 📊 Smart Dashboard
+- **Progress Tracking:** Visualize your achievements and milestones.
+- **Job Matching:** Find opportunities aligned with your profile.
+- **Skill Assessment:** Interactive evaluations to identify strengths and growth areas.
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+### 🎨 Premium Design System
+- **Dynamic Theming:** Choose from themes like "Calm Blue", "Teal Focus", "Clean Modern", and "Warm Sand".
+- **Glassmorphism:** Modern "Royal Glass" UI with smooth gradients and transparency.
+- **Responsive:** Fully optimized for desktop, tablet, and mobile devices.
+- **Dark Mode:** specific overrides for a seamless dark theme experience.
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+## 🛠️ Tech Stack
 
-Follow these steps:
+- **Frontend Framework:** React 18, TypeScript, Vite
+- **Styling:** Tailwind CSS, shadcn-ui, Framer Motion
+- **Backend & Auth:** Firebase (Authentication, Firestore)
+- **AI Integration:** Google Cloud Speech / AI Models
+- **State Management:** React Context (Theme, Resume Data)
+- **Utilities:** PDF Generation (`jspdf`), Form Validation (`zod`, `react-hook-form`)
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
+## 📦 Getting Started
 
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
+Follow these steps to set up the project locally.
 
-# Step 3: Install the necessary dependencies.
-npm i
+### Prerequisites
+- Node.js (v18+)
+- npm or bun
 
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
+### Installation
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/your-username/careerflow-nextgen.git
+   cd careerflow-nextgen
+   ```
+
+2. **Install Dependencies**
+   ```bash
+   npm install
+   # or
+   bun install
+   ```
+
+3. **Environment Setup**
+   Create a `.env` file in the root directory and add your Firebase and API keys:
+   ```env
+   VITE_FIREBASE_API_KEY=your_key
+   VITE_FIREBASE_AUTH_DOMAIN=your_domain
+   VITE_FIREBASE_PROJECT_ID=your_id
+   # ... other config
+   ```
+
+4. **Run Development Server**
+   ```bash
+   npm run dev
+   ```
+   The app will be available at `http://localhost:5173`.
+
+## 📂 Project Structure
+
+```
+├── src/
+│   ├── components/       # Reusable UI components
+│   │   ├── chat/         # AI Assistant components
+│   │   ├── resume-builder/ # Resume builder steps
+│   │   └── ui/           # shadcn-ui primitives
+│   ├── pages/            # Main application pages
+│   ├── lib/              # Utilities and Context providers
+│   ├── hooks/            # Custom React hooks
+│   └── assets/           # Static assets (images, fonts)
+├── public/               # Public assets (SVGs, favors)
+└── ...config files
 ```
 
-**Edit a file directly in GitHub**
+## 🤝 Contributing
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+We welcome contributions! Please see `CONTRIBUTING.md` for details on how to get started.
 
-**Use GitHub Codespaces**
+## 📄 License
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## What technologies are used for this project?
+---
 
-This project is built with:
-
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
-
-## How can I deploy this project?
-
-Simply open [Lovable](https://lovable.dev/projects/309584b3-9910-47d0-9370-1d529cd6d322) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+**Built with ❤️ by the CareerFlow Team**
