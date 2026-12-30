@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
+import { selectionControl } from "./selectionControl";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -30,7 +31,7 @@ export function DegreeSelection({ data, updateData, onNext, onBack }: DegreeSele
 
   const handleSpecializationSelect = (specialization: string) => {
     updateData({ specialization });
-    setTimeout(() => onNext(), 300);
+    onNext();
   };
 
   const handleChangeDegree = () => {
@@ -85,7 +86,7 @@ export function DegreeSelection({ data, updateData, onNext, onBack }: DegreeSele
               <Card
                 key={degree.name}
                 className="p-4 cursor-pointer transition-all hover-elevate hover:border-primary/50"
-                onClick={() => handleDegreeSelect(degree.name)}
+                {...selectionControl(() => handleDegreeSelect(degree.name))}
                 data-testid={`card-degree-${degree.name.replace(/[^a-zA-Z]/g, '')}`}
                 style={{ animationDelay: `${index * 0.05}s` }}
               >
@@ -100,8 +101,16 @@ export function DegreeSelection({ data, updateData, onNext, onBack }: DegreeSele
           </div>
 
           {filteredDegrees.length === 0 && (
-            <div className="text-center py-12 text-muted-foreground">
-              No degrees found matching "{searchTerm}"
+            <div className="space-y-3 py-8 text-center">
+              <p className="text-muted-foreground">No matching degrees.</p>
+              {searchTerm.trim() && (
+                <Button type="button" onClick={() => {
+                  updateData({ degree: searchTerm.trim(), specialization: "" });
+                  onNext();
+                }}>
+                  Use {searchTerm.trim()} as my degree
+                </Button>
+              )}
             </div>
           )}
         </>
@@ -127,7 +136,7 @@ export function DegreeSelection({ data, updateData, onNext, onBack }: DegreeSele
                     ? 'border-primary ring-2 ring-primary/20 bg-primary/5'
                     : 'hover:border-primary/50'
                 }`}
-                onClick={() => handleSpecializationSelect(spec)}
+                {...selectionControl(() => handleSpecializationSelect(spec))}
                 data-testid={`card-specialization-${spec.replace(/[^a-zA-Z]/g, '')}`}
                 style={{ animationDelay: `${index * 0.05}s` }}
               >
@@ -141,6 +150,11 @@ export function DegreeSelection({ data, updateData, onNext, onBack }: DegreeSele
                 </div>
               </Card>
             ))}
+          </div>
+          <div className="flex justify-end">
+            <Button variant="outline" type="button" onClick={() => handleSpecializationSelect("")}>
+              Continue without a specialization
+            </Button>
           </div>
         </>
       )}

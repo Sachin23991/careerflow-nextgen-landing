@@ -1,9 +1,8 @@
-import { useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, Sparkles, Loader2 } from "lucide-react";
+import { ArrowLeft, Sparkles } from "lucide-react";
 import type { ResumeData } from "@shared/schema";
 
 interface ProfileSummaryStepProps {
@@ -14,28 +13,25 @@ interface ProfileSummaryStepProps {
 }
 
 export function ProfileSummaryStep({ data, updateData, onNext, onBack }: ProfileSummaryStepProps) {
-  const [generating, setGenerating] = useState(false);
-
   const generateSummary = () => {
-    setGenerating(true);
-    
-    setTimeout(() => {
-      const summaries: Record<string, string> = {
-        professional: `Results-driven ${data.targetJobRole || 'professional'} with a ${data.degree} in ${data.specialization}. Proven expertise in delivering high-impact solutions and driving organizational growth through innovative approaches. Committed to excellence and continuous improvement.`,
-        student: `Motivated ${data.degree} graduate specializing in ${data.specialization}, eager to apply academic knowledge and fresh perspectives as a ${data.targetJobRole || 'professional'}. Quick learner with strong analytical skills and a passion for making meaningful contributions.`,
-        creative: `Innovative ${data.targetJobRole || 'professional'} with a ${data.degree} background in ${data.specialization}. Creative problem-solver who transforms ideas into reality through unique approaches and out-of-the-box thinking. Passionate about creating impactful solutions.`,
-        confident: `Accomplished ${data.targetJobRole || 'professional'} holding a ${data.degree} degree with specialization in ${data.specialization}. Proven track record of exceeding expectations and delivering exceptional results across challenging projects. Ready to take on new challenges.`,
-        friendly: `Team-oriented ${data.targetJobRole || 'professional'} with ${data.degree} in ${data.specialization}. Collaborative team player who thrives in dynamic environments and brings positive energy to every project. Dedicated to building strong professional relationships.`,
-        bold: `Dynamic ${data.targetJobRole || 'professional'} with robust ${data.degree} education in ${data.specialization}. Consistently exceeds targets and drives transformative change through strategic thinking and decisive action. Ready to make an immediate impact.`,
-        humble: `Dedicated ${data.targetJobRole || 'professional'} with ${data.degree} in ${data.specialization}. Committed to continuous learning and growth, bringing strong work ethic and genuine passion for contributing to team success.`,
-      };
-
-      const tone = data.writingTone || 'professional';
-      const generatedSummary = summaries[tone] || summaries.professional;
-      
-      updateData({ summary: generatedSummary });
-      setGenerating(false);
-    }, 1500);
+    const education = [data.degree, data.specialization].filter(Boolean).join(" in ");
+    const goal = data.targetJobRole || "a new role";
+    const openers = {
+      professional: `Seeking opportunities as ${goal}.`,
+      student: `Interested in starting a career as ${goal}.`,
+      creative: `Looking to bring a fresh perspective to ${goal}.`,
+      confident: `Focused on pursuing my next opportunity as ${goal}.`,
+      friendly: `Excited to learn and contribute as ${goal}.`,
+      bold: `Ready to take on new challenges as ${goal}.`,
+      humble: `Looking to develop my skills as ${goal}.`,
+    };
+    const intro = openers[data.writingTone || "professional"];
+    const skills = data.skills.slice(0, 5).map((skill) => skill.name).join(", ");
+    updateData({ summary: [
+      intro,
+      education && `My academic background includes ${education}.`,
+      skills && `My skills include ${skills}.`,
+    ].filter(Boolean).join(" ") });
   };
 
   return (
@@ -65,30 +61,19 @@ export function ProfileSummaryStep({ data, updateData, onNext, onBack }: Profile
           <div className="flex items-start gap-3">
             <Sparkles className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
             <div className="space-y-2 flex-1">
-              <p className="text-sm font-medium">AI-Powered Summary Generator</p>
+              <p className="text-sm font-medium">Summary starter</p>
               <p className="text-sm text-muted-foreground">
-                Generate a professional summary based on your role ({data.targetJobRole}), 
-                degree ({data.degree} - {data.specialization}), and selected tone ({data.writingTone}).
+                Start with your target role, education, and writing tone. Add a specific example of your work.
               </p>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={generateSummary}
-                disabled={generating}
                 data-testid="button-generate-summary"
                 className="gap-2"
               >
-                {generating ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-4 w-4" />
-                    Generate Summary
-                  </>
-                )}
+                <Sparkles className="h-4 w-4" />
+                Draft summary
               </Button>
             </div>
           </div>

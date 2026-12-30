@@ -1,13 +1,22 @@
 import { useRef, useMemo } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Environment, Stars, MeshTransmissionMaterial } from '@react-three/drei';
+import { Environment, Stars } from '@react-three/drei';
 import { useTheme } from '@/lib/theme-context';
 import * as THREE from 'three';
 
 // Single flowing ribbon wave
-const EnergyRibbon = ({ yPos, zPos, color, speed, waveHeight, thickness }: any) => {
+interface EnergyRibbonProps {
+  yPos: number;
+  zPos: number;
+  color: THREE.ColorRepresentation;
+  speed: number;
+  waveHeight: number;
+  thickness: number;
+}
+
+const EnergyRibbon = ({ yPos, zPos, color, speed, waveHeight, thickness }: EnergyRibbonProps) => {
   const meshRef = useRef<THREE.Mesh>(null);
-  const materialRef = useRef<any>(null);
+  const materialRef = useRef<THREE.MeshStandardMaterial>(null);
 
   const geometry = useMemo(() => {
     const segments = 250; // Increased for smoother curves
@@ -60,7 +69,7 @@ const EnergyRibbon = ({ yPos, zPos, color, speed, waveHeight, thickness }: any) 
 };
 
 // Floating energy particles
-const EnergyParticles = ({ color }: any) => {
+const EnergyParticles = ({ color }: { color: THREE.ColorRepresentation }) => {
   const particlesRef = useRef<THREE.Points>(null);
 
   const { positions, velocities } = useMemo(() => {

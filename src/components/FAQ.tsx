@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRef } from "react";
 import { ChevronDown } from "lucide-react";
-import { motion, AnimatePresence, useInView } from "framer-motion";
+import { Reveal, StaggeredReveal } from "@/hooks/useAppleScrollAnimation";
+import { AnimatePresence } from "framer-motion";
 
 const faqs = [
     {
@@ -38,104 +39,102 @@ function FAQItem({
     answer,
     isOpen,
     onToggle,
-    index,
-    shouldAnimate,
+
 }: {
     question: string;
     answer: string;
     isOpen: boolean;
     onToggle: () => void;
     index: number;
-    shouldAnimate: boolean;
 }) {
     return (
-        <motion.div
-            className="border-b border-foreground/5 last:border-b-0"
-            initial={{ opacity: 0, y: 20 }}
-            animate={shouldAnimate ? { opacity: 1, y: 0 } : {}}
-            transition={{ delay: index * 0.08, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        >
+        <div className="border-b border-foreground/5 last:border-b-0">
             <button
                 onClick={onToggle}
                 className="w-full py-6 flex items-center justify-between text-left group"
                 aria-expanded={isOpen}
             >
-                <motion.span
+                <span
                     className="text-base font-semibold text-foreground pr-8 tracking-tight transition-colors"
-                    animate={{ color: isOpen ? "var(--primary)" : "var(--foreground)" }}
-                    transition={{ duration: 0.2 }}
+                    style={{
+                        color: isOpen ? "var(--primary)" : "var(--foreground)",
+                        transition: 'color 200ms cubic-bezier(0.4, 0, 0.2, 1)',
+                    }}
                 >
                     {question}
-                </motion.span>
-                <motion.div
-                    animate={{ rotate: isOpen ? 180 : 0 }}
-                    transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                </span>
+                <div
+                    style={{
+                        transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transition: 'transform 300ms cubic-bezier(0.16, 1, 0.3, 1)',
+                    }}
                     className="flex-shrink-0"
                 >
                     <ChevronDown className="w-4 h-4 text-foreground/30 group-hover:text-primary transition-colors" />
-                </motion.div>
+                </div>
             </button>
 
             <AnimatePresence initial={false}>
                 {isOpen && (
-                    <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                    <div
+                        style={{
+                            height: 'auto',
+                            opacity: 1,
+                            transition: 'height 350ms cubic-bezier(0.16, 1, 0.3, 1), opacity 350ms cubic-bezier(0.16, 1, 0.3, 1)',
+                        }}
                         className="overflow-hidden"
                     >
-                        <motion.p
+                        <p
                             className="pb-6 text-foreground/50 leading-relaxed text-[0.9375rem]"
-                            initial={{ y: -10 }}
-                            animate={{ y: 0 }}
-                            transition={{ delay: 0.05, duration: 0.3 }}
+                            style={{
+                                transform: 'translateY(0)',
+                                transition: 'transform 300ms cubic-bezier(0.16, 1, 0.3, 1)',
+                                transitionDelay: '50ms',
+                            }}
                         >
                             {answer}
-                        </motion.p>
-                    </motion.div>
+                        </p>
+                    </div>
                 )}
             </AnimatePresence>
-        </motion.div>
+        </div>
     );
 }
 
 export default function FAQ() {
     const [openIndex, setOpenIndex] = useState<number | null>(0);
     const sectionRef = useRef<HTMLElement>(null);
-    const isInView = useInView(sectionRef, { once: true, margin: "-80px" });
 
     return (
-        <section className="py-28 md:py-36 px-6" ref={sectionRef}>
+        <section id="faq" className="py-28 md:py-36 px-6" ref={sectionRef}>
             <div className="max-w-[1120px] mx-auto">
                 <div className="grid md:grid-cols-[1fr_1.5fr] gap-16 md:gap-20 items-start">
                     {/* Left – sticky header */}
-                    <motion.div
-                        className="md:sticky md:top-32"
-                        initial={{ opacity: 0, x: -30 }}
-                        animate={isInView ? { opacity: 1, x: 0 } : {}}
-                        transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-                    >
-                        <p className="text-primary text-sm font-medium tracking-wide mb-4">FAQ</p>
-                        <h2 className="text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.08] text-foreground mb-5">
-                            Questions?
-                            <br />
-                            <span className="text-foreground/30">Answers.</span>
-                        </h2>
-                        <p className="text-foreground/50 text-base leading-relaxed">
-                            Everything you need to know about CareerFlow. Can't find what you're looking for?{" "}
-                            <a href="#" className="text-primary hover:underline transition-colors">
-                                Contact our team
-                            </a>
-                            .
-                        </p>
-                    </motion.div>
+                    <Reveal direction="left" delay={0} duration={700} distance={40}>
+                        <div className="md:sticky md:top-32">
+                            <p className="text-primary text-sm font-medium tracking-wide mb-4">FAQ</p>
+                            <h2 className="text-4xl md:text-5xl font-bold tracking-[-0.03em] leading-[1.08] text-foreground mb-5">
+                                Questions?
+                                <br />
+                                <span className="text-foreground/30">Answers.</span>
+                            </h2>
+                            <p className="text-foreground/50 text-base leading-relaxed">
+                                Everything you need to know about CareerFlow. Can't find what you're looking for?{" "}
+                                <a href="/career-assistant" className="text-primary hover:underline transition-colors">Ask Sancara</a>
+                                .
+                            </p>
+                        </div>
+                    </Reveal>
 
-                    {/* Right – FAQ items */}
-                    <motion.div
-                        initial={{ opacity: 0, x: 30 }}
-                        animate={isInView ? { opacity: 1, x: 0 } : {}}
-                        transition={{ delay: 0.2, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+                    {/* Right – FAQ items - Staggered reveal */}
+                    <StaggeredReveal
+                        stagger={80}
+                        direction="right"
+                        delay={200}
+                        duration={500}
+                        distance={30}
+                        triggerOnce={true}
+                        threshold={0.1}
                     >
                         {faqs.map((faq, index) => (
                             <FAQItem
@@ -145,10 +144,9 @@ export default function FAQ() {
                                 isOpen={openIndex === index}
                                 onToggle={() => setOpenIndex(openIndex === index ? null : index)}
                                 index={index}
-                                shouldAnimate={isInView}
                             />
                         ))}
-                    </motion.div>
+                    </StaggeredReveal>
                 </div>
             </div>
         </section>

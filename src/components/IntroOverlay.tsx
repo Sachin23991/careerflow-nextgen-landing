@@ -7,17 +7,21 @@ interface IntroOverlayProps {
 }
 
 // Preload cache to avoid refetching
-const animationCache: Record<string, any> = {};
+type AnimationData = Record<string, unknown>;
+const animationCache: Record<string, AnimationData> = {};
 
-const preloadAnimation = async (url: string): Promise<any> => {
+const preloadAnimation = async (url: string): Promise<AnimationData | null> => {
     if (animationCache[url]) return animationCache[url];
 
     try {
-        const res = await fetch(url);
+        const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
         if (res.ok) {
-            const data = await res.json();
-            animationCache[url] = data;
-            return data;
+            const data: unknown = await res.json();
+            if (typeof data === "object" && data && "layers" in data) {
+                const animation = data as AnimationData;
+                animationCache[url] = animation;
+                return animation;
+            }
         }
     } catch (err) {
         console.error(`Failed to load animation: ${url}`, err);
@@ -30,9 +34,9 @@ const IntroOverlay = ({ onComplete }: IntroOverlayProps) => {
     const [stage, setStage] = useState<"loading" | "careerflow" | "car" | "welcome" | "exit">("loading");
 
     // Animation data refs (prevents re-renders during load)
-    const careerflowData = useRef<any>(null);
-    const carData = useRef<any>(null);
-    const welcomeData = useRef<any>(null);
+    const careerflowData = useRef<AnimationData | null>(null);
+    const carData = useRef<AnimationData | null>(null);
+    const welcomeData = useRef<AnimationData | null>(null);
 
     // Track if component is mounted
     const isMounted = useRef(true);
@@ -43,6 +47,8 @@ const IntroOverlay = ({ onComplete }: IntroOverlayProps) => {
     // Preload ALL animations in parallel immediately
     useEffect(() => {
         isMounted.current = true;
+        let cancelled = false;
+        let startTimer: ReturnType<typeof setTimeout> | undefined;
         const startTime = Date.now();
 
         const preloadAll = async () => {
@@ -53,7 +59,11 @@ const IntroOverlay = ({ onComplete }: IntroOverlayProps) => {
                 preloadAnimation("/jsonfiles/welcome.json")
             ]);
 
-            if (!isMounted.current) return;
+            if (cancelled) return;
+            if (!career || !car || !welcome) {
+                onComplete();
+                return;
+            }
 
             careerflowData.current = career;
             carData.current = car;
@@ -63,19 +73,22 @@ const IntroOverlay = ({ onComplete }: IntroOverlayProps) => {
             const elapsed = Date.now() - startTime;
             const remaining = Math.max(0, MIN_LOADING_TIME - elapsed);
 
-            setTimeout(() => {
-                if (isMounted.current) {
-                    setStage("careerflow");
-                }
-            }, remaining);
+            startTimer = setTimeout(() => setStage("careerflow"), remaining);
         };
 
         preloadAll();
 
         return () => {
+            cancelled = true;
+            clearTimeout(startTimer);
             isMounted.current = false;
         };
-    }, []);
+    }, [onComplete]);
+
+    useEffect(() => {
+        const fallback = setTimeout(onComplete, 14_000);
+        return () => clearTimeout(fallback);
+    }, [onComplete]);
 
     // Sequence Controller
     useEffect(() => {
@@ -191,6 +204,9 @@ const IntroOverlay = ({ onComplete }: IntroOverlayProps) => {
             initial="visible"
             animate={stage === "exit" ? "exit" : "visible"}
         >
+            <button type="button" onClick={onComplete} className="absolute right-5 top-5 z-10 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900">
+                Skip intro
+            </button>
             {/* Animated background gradient */}
             <motion.div
                 className="absolute inset-0 bg-gradient-to-br from-white via-slate-50 to-blue-50"

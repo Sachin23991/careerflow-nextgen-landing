@@ -24,8 +24,7 @@ export default function FeatureCard({
   gradient,
   onClick,
 }: FeatureCardProps) {
-  const { currentTheme } = useTheme();
-  const isDarkTheme = currentTheme === 'clean-modern';
+  const { isDark: isDarkTheme } = useTheme();
 
   // Theme-aware styles
   const cardBg = isDarkTheme
@@ -112,8 +111,7 @@ export function StatCard({
   icon?: LucideIcon;
   trend?: string;
 }) {
-  const { currentTheme } = useTheme();
-  const isDarkTheme = currentTheme === 'clean-modern';
+  const { isDark: isDarkTheme } = useTheme();
 
   const cardBg = isDarkTheme
     ? 'bg-slate-800/50 border-slate-700/50'

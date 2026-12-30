@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 // changed: use relative path to local schema file
 import type { ResumeData } from '../shared/schema';
 
@@ -41,8 +41,55 @@ export const initialResumeData: ResumeData = {
   customSections: [],
 };
 
+export const resumeDraftKey = "careerflow-resume-draft-v1";
+
+function readDraft(): ResumeData {
+  try {
+    const stored = sessionStorage.getItem(resumeDraftKey);
+    if (!stored) return initialResumeData;
+    const draft = JSON.parse(stored);
+    if (!draft || typeof draft !== "object" || Array.isArray(draft)) return initialResumeData;
+    for (const [field, fallback] of Object.entries(initialResumeData)) {
+      if (Array.isArray(fallback)) {
+        if (!Array.isArray(draft[field]) || draft[field].some((item: unknown) => !item || typeof item !== "object")) {
+          draft[field] = fallback;
+        }
+      } else if (typeof draft[field] !== typeof fallback) {
+        draft[field] = fallback;
+      }
+    }
+    return draft;
+  } catch {
+    return initialResumeData;
+  }
+}
+
+function saveDraft(data: ResumeData) {
+  try {
+    sessionStorage.setItem(resumeDraftKey, JSON.stringify(data));
+  } catch {
+    // The current editor still works when storage is full or unavailable.
+  }
+}
+
 export function ResumeProvider({ children }: { children: ReactNode }) {
-  const [resumeData, setResumeData] = useState<ResumeData>(initialResumeData);
+  const [resumeData, setResumeData] = useState(readDraft);
+  const latest = useRef(resumeData);
+  latest.current = resumeData;
+
+  useEffect(() => {
+    const timer = setTimeout(() => saveDraft(resumeData), 350);
+    return () => clearTimeout(timer);
+  }, [resumeData]);
+
+  useEffect(() => {
+    const flush = () => saveDraft(latest.current);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
 
   const updateResumeData = (data: Partial<ResumeData>) => {
     setResumeData(prev => ({ ...prev, ...data }));

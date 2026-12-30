@@ -1,21 +1,13 @@
 "use client";
 
 import { Users, Briefcase, FileText, Bot, Target, Calendar, CheckCircle2, ArrowRight } from "lucide-react";
-import { motion, useInView, useTransform, useMotionValue, useSpring } from "framer-motion";
-import { useRef } from "react";
+import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
+import { Reveal, StaggeredReveal } from "@/hooks/useAppleScrollAnimation";
 
 // === Data ===
-const companies = [
-  { name: "Google", url: "https://logo.clearbit.com/google.com" },
-  { name: "Microsoft", url: "https://logo.clearbit.com/microsoft.com" },
-  { name: "Amazon", url: "https://logo.clearbit.com/amazon.com" },
-  { name: "Flipkart", url: "https://logo.clearbit.com/flipkart.com" },
-  { name: "Razorpay", url: "https://logo.clearbit.com/razorpay.com" },
-  { name: "TCS", url: "https://logo.clearbit.com/tcs.com" },
-  { name: "Swiggy", url: "https://logo.clearbit.com/swiggy.com" },
-  { name: "Uber", url: "https://logo.clearbit.com/uber.com" },
-];
+const companies = ["Google", "Microsoft", "Amazon", "Flipkart", "Razorpay", "TCS", "Swiggy", "Uber"];
 
 interface Feature {
   icon: LucideIcon;
@@ -51,51 +43,6 @@ const gridFeatures: Feature[] = [
   },
 ];
 
-const TiltCard = ({ children, className }: { children: React.ReactNode; className?: string }) => {
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-
-  const mouseX = useSpring(x, { stiffness: 500, damping: 100 });
-  const mouseY = useSpring(y, { stiffness: 500, damping: 100 });
-
-  const rotateX = useTransform(mouseY, [-0.5, 0.5], ["5deg", "-5deg"]);
-  const rotateY = useTransform(mouseX, [-0.5, 0.5], ["-5deg", "5deg"]);
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const width = rect.width;
-    const height = rect.height;
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
-    const xPct = mouseX / width - 0.5;
-    const yPct = mouseY / height - 0.5;
-    x.set(xPct);
-    y.set(yPct);
-  };
-
-  const handleMouseLeave = () => {
-    x.set(0);
-    y.set(0);
-  };
-
-  return (
-    <motion.div
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      style={{
-        rotateX,
-        rotateY,
-        transformStyle: "preserve-3d",
-      }}
-      className={className}
-    >
-      <div style={{ transform: "translateZ(20px)" }}>
-        {children}
-      </div>
-    </motion.div>
-  );
-};
-
 // 1. Logo Strip
 const CompanyStrip = () => (
   <div className="w-full py-10 md:py-14 border-b border-foreground/5 overflow-hidden bg-background/50 backdrop-blur-sm">
@@ -106,19 +53,7 @@ const CompanyStrip = () => (
       <div className="animate-marquee flex gap-16 md:gap-24 items-center whitespace-nowrap py-4 px-4">
         {[...companies, ...companies].map((company, i) => (
           <div key={i} className="relative group/logo flex items-center justify-center grayscale hover:grayscale-0 transition-all duration-300 opacity-40 hover:opacity-100 hover:scale-110">
-            <img
-              src={company.url}
-              alt={company.name}
-              className="h-8 md:h-10 w-auto object-contain"
-              onError={(e) => {
-                const parent = e.currentTarget.parentElement;
-                if (parent) {
-                  e.currentTarget.style.display = 'none';
-                  parent.className = "text-xl font-bold text-foreground/40";
-                  parent.innerText = company.name;
-                }
-              }}
-            />
+            <span className="text-lg font-semibold text-foreground">{company}</span>
           </div>
         ))}
       </div>
@@ -235,144 +170,111 @@ const FeatureMockup = ({ type }: { type: "resume" | "mentor" }) => {
 };
 
 export default function Features() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const isInView = useInView(sectionRef, { once: true, margin: "-100px" });
-
   return (
     <div className="flex flex-col">
       <CompanyStrip />
 
-      <section id="features" className="py-24 md:py-32 px-6" ref={sectionRef}>
+      <section id="features" className="py-24 md:py-32 px-6">
         <div className="max-w-[1120px] mx-auto">
 
           {/* Section Header */}
-          <motion.div
-            className="text-center mb-24"
-            initial={{ opacity: 0, y: 30 }}
-            animate={isInView ? { opacity: 1, y: 0 } : {}}
-            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <p className="text-primary text-sm font-medium tracking-wide mb-4 uppercase">Features</p>
-            <h2 className="text-4xl md:text-5xl lg:text-6xl font-bold text-foreground mb-6 tracking-tight">
-              Everything you need to <br className="hidden md:block" />
-              <span className="text-foreground/40">accelerate your career.</span>
-            </h2>
-            <p className="text-foreground/60 text-lg max-w-2xl mx-auto leading-relaxed">
-              Our platform combines AI precision with human expertise to give you the
-              ultimate advantage in today's job market.
-            </p>
-          </motion.div>
+          <Reveal direction="up" delay={0} duration={700} distance={40}>
+            <div className="text-center mb-24">
+              <p className="text-primary text-sm font-medium tracking-wide mb-4 uppercase">Features</p>
+              <h2 className="text-4xl md:text-5xl lg:text-6xl font-bold text-foreground mb-6 tracking-tight">
+                Everything you need to <br className="hidden md:block" />
+                <span className="text-foreground/40">accelerate your career.</span>
+              </h2>
+              <p className="text-foreground/60 text-lg max-w-2xl mx-auto leading-relaxed">
+                Our platform combines AI precision with human expertise to give you the
+                ultimate advantage in today's job market.
+              </p>
+            </div>
+          </Reveal>
 
           {/* Feature 1: Resume Builder (Left Text, Right Image) */}
-          <div className="grid md:grid-cols-2 gap-12 lg:gap-20 items-center mb-32">
-            <motion.div
-              initial={{ opacity: 0, x: -30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true, margin: "-100px" }}
-              transition={{ duration: 0.8 }}
-            >
-              <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mb-6">
-                <FileText className="w-6 h-6" />
+          <Reveal direction="up" delay={100} duration={800} distance={50}>
+            <div className="grid md:grid-cols-2 gap-12 lg:gap-20 items-center mb-32">
+              <div>
+                <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mb-6">
+                  <FileText className="w-6 h-6" />
+                </div>
+                <h3 className="text-3xl md:text-4xl font-bold text-foreground mb-4">Build a Resume You Can Tailor</h3>
+                <p className="text-foreground/60 text-lg mb-8 leading-relaxed">
+                  Build and export a structured resume, then compare its keywords with a job description.
+                </p>
+                <ul className="space-y-4 mb-8">
+                  {["Job keyword comparison", "Printable PDF", "Professional templates"].map((item, i) => (
+                    <li key={i} className="flex items-center gap-3 text-foreground/80">
+                      <CheckCircle2 className="w-5 h-5 text-green-500" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <Link to="/resume-builder" className="text-primary font-semibold flex items-center gap-2 group hover:gap-3 transition-all">Build Your Resume <ArrowRight className="w-4 h-4" />
+                </Link>
               </div>
-              <h3 className="text-3xl md:text-4xl font-bold text-foreground mb-4">ATS-Proof Resumes in Minutes</h3>
-              <p className="text-foreground/60 text-lg mb-8 leading-relaxed">
-                Stop guessing keywords. Our AI analyzes job descriptions and optimizes your resume
-                in real-time to pass Applicant Tracking Systems (ATS) used by top companies.
-              </p>
-              <ul className="space-y-4 mb-8">
-                {["Targeted keyword optimization", "Real-time compatibility score", "Professional templates"].map((item, i) => (
-                  <li key={i} className="flex items-center gap-3 text-foreground/80">
-                    <CheckCircle2 className="w-5 h-5 text-green-500" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              <motion.button
-                className="text-primary font-semibold flex items-center gap-2 group"
-                whileHover={{ x: 5 }}
-              >
-                Build Your Resume <ArrowRight className="w-4 h-4" />
-              </motion.button>
-            </motion.div>
 
-            <motion.div
-              initial={{ opacity: 0, x: 30, rotateY: 10 }}
-              whileInView={{ opacity: 1, x: 0, rotateY: 0 }}
-              viewport={{ once: true, margin: "-100px" }}
-              transition={{ duration: 0.8 }}
-              className="perspective-1000"
-            >
-              <TiltCard>
-                <FeatureMockup type="resume" />
-              </TiltCard>
-            </motion.div>
-          </div>
+              <div className="perspective-1000">
+                <div className="card-interactive">
+                  <FeatureMockup type="resume" />
+                </div>
+              </div>
+            </div>
+          </Reveal>
 
           {/* Feature 2: Mentorship (Right Text, Left Image) */}
-          <div className="grid md:grid-cols-2 gap-12 lg:gap-20 items-center mb-32">
-            <motion.div
-              className="order-2 md:order-1 perspective-1000"
-              initial={{ opacity: 0, x: -30, rotateY: -10 }}
-              whileInView={{ opacity: 1, x: 0, rotateY: 0 }}
-              viewport={{ once: true, margin: "-100px" }}
-              transition={{ duration: 0.8 }}
-            >
-              <TiltCard>
-                <FeatureMockup type="mentor" />
-              </TiltCard>
-            </motion.div>
-
-            <motion.div
-              className="order-1 md:order-2"
-              initial={{ opacity: 0, x: 30 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true, margin: "-100px" }}
-              transition={{ duration: 0.8 }}
-            >
-              <div className="w-12 h-12 rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center mb-6">
-                <Users className="w-6 h-6" />
+          <Reveal direction="up" delay={100} duration={800} distance={50}>
+            <div className="grid md:grid-cols-2 gap-12 lg:gap-20 items-center mb-32">
+              <div className="order-2 md:order-1 perspective-1000">
+                <div className="card-interactive">
+                  <FeatureMockup type="mentor" />
+                </div>
               </div>
-              <h3 className="text-3xl md:text-4xl font-bold text-foreground mb-4">1-on-1 Expert Mentorship</h3>
-              <p className="text-foreground/60 text-lg mb-8 leading-relaxed">
-                Connect with industry veterans from Google, Microsoft, and Amazon.
-                Get personalized guidance, mock interviews, and insider tips to land your dream role.
-              </p>
-              <ul className="space-y-4 mb-8">
-                {["Verified industry experts", "Flexible scheduling", "Structured learning paths"].map((item, i) => (
-                  <li key={i} className="flex items-center gap-3 text-foreground/80">
-                    <CheckCircle2 className="w-5 h-5 text-green-500" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              <motion.button
-                className="text-primary font-semibold flex items-center gap-2 group"
-                whileHover={{ x: 5 }}
-              >
-                Find a Mentor <ArrowRight className="w-4 h-4" />
-              </motion.button>
-            </motion.div>
-          </div>
 
-          {/* Modular Grid for other features */}
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="order-1 md:order-2">
+                <div className="w-12 h-12 rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center mb-6">
+                  <Users className="w-6 h-6" />
+                </div>
+                <h3 className="text-3xl md:text-4xl font-bold text-foreground mb-4">Find mentors for your next step</h3>
+                <p className="text-foreground/60 text-lg mb-8 leading-relaxed">
+                  Browse mentoring directories to find people with experience in your field.
+                </p>
+                <ul className="space-y-4 mb-8">
+                  {["Mentor directories", "Explore by specialty", "Prepare questions with Sancara"].map((item, i) => (
+                    <li key={i} className="flex items-center gap-3 text-foreground/80">
+                      <CheckCircle2 className="w-5 h-5 text-green-500" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <Link to="/dashboard?tool=mentorship" className="text-primary font-semibold flex items-center gap-2 group hover:gap-3 transition-all">Find a Mentor <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+          </Reveal>
+
+          {/* Modular Grid for other features - Staggered reveal */}
+          <StaggeredReveal
+            stagger={120}
+            direction="up"
+            delay={100}
+            duration={600}
+            distance={30}
+            triggerOnce={true}
+            threshold={0.1}
+            className="grid md:grid-cols-2 lg:grid-cols-4 gap-6"
+          >
             {gridFeatures.map((feature, i) => (
-              <motion.div
+              <div
                 key={i}
-                className="p-8 rounded-3xl bg-secondary/50 border border-border group hover:border-primary/20 transition-colors"
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-                whileHover={{ y: -5 }}
+                className="p-8 rounded-3xl bg-secondary/50 border border-border group hover:border-primary/20 transition-colors hover:-translate-y-1 transition-transform duration-300"
               >
-                <motion.div
-                  className="mb-6 w-10 h-10 inline-flex items-center justify-center rounded-xl bg-primary/5 text-foreground/70 group-hover:text-primary group-hover:bg-primary/10 transition-colors"
-                  whileHover={{ rotate: 15, scale: 1.1 }}
-                  transition={{ type: "spring", stiffness: 300 }}
+                <div
+                  className="mb-6 w-10 h-10 inline-flex items-center justify-center rounded-xl bg-primary/5 text-foreground/70 group-hover:text-primary group-hover:bg-primary/10 transition-colors group-hover:rotate-12 group-hover:scale-110 transition-transform duration-300"
                 >
                   <feature.icon className="w-5 h-5" />
-                </motion.div>
+                </div>
                 <h4 className="text-xl font-bold text-foreground mb-3">{feature.title}</h4>
                 <p className="text-foreground/50 text-sm leading-relaxed mb-6">
                   {feature.description}
@@ -380,9 +282,9 @@ export default function Features() {
                 <span className="text-xs font-bold text-primary uppercase tracking-wide flex items-center gap-1 group-hover:gap-2 transition-all">
                   {feature.cta} <ArrowRight className="w-3 h-3" />
                 </span>
-              </motion.div>
+              </div>
             ))}
-          </div>
+          </StaggeredReveal>
 
         </div>
       </section>

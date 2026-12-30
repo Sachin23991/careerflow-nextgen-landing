@@ -1,16 +1,18 @@
 import { ResumePreview } from '../ResumePreview';
-import type { ResumeData, ResumeConfig } from '@shared/schema';
+import type { ResumeData } from '@shared/schema';
+import { initialResumeData } from '@/lib/resume-context';
 
 export default function ResumePreviewExample() {
   const mockData: ResumeData = {
-    personalInfo: {
-      name: 'Rajesh Kumar',
-      email: 'rajesh.kumar@example.com',
-      phone: '+91 98765 43210',
-      location: 'Bangalore, Karnataka',
-      linkedin: 'linkedin.com/in/rajeshkumar',
-      github: 'github.com/rajeshkumar',
-    },
+    ...initialResumeData,
+    targetJobRole: 'Software Engineer',
+    firstName: 'Rajesh',
+    lastName: 'Kumar',
+    email: 'rajesh.kumar@example.com',
+    phone: '+91 98765 43210',
+    location: 'Bangalore, Karnataka',
+    linkedin: 'linkedin.com/in/rajeshkumar',
+    github: 'github.com/rajeshkumar',
     summary: 'Results-driven Software Engineer with 3+ years of experience building scalable web applications using React, Node.js, and cloud technologies. Passionate about creating intuitive user experiences and solving complex technical challenges.',
     education: [
       {
@@ -18,7 +20,9 @@ export default function ResumePreviewExample() {
         degree: 'B.Tech in Computer Science',
         institution: 'Indian Institute of Technology',
         location: 'Delhi',
-        graduationYear: '2021',
+        startYear: '2017',
+        endYear: '2021',
+        current: false,
       },
     ],
     experience: [
@@ -51,20 +55,10 @@ export default function ResumePreviewExample() {
     certifications: [],
   };
 
-  const mockConfig: ResumeConfig = {
-    template: 'modern',
-    primaryColor: '#3b82f6',
-    tone: 'professional',
-    targetRole: 'Software Engineer',
-    degree: 'B.Tech CSE',
-    sectionOrder: ['summary', 'experience', 'education', 'skills', 'projects'],
-    skillVisualization: 'tags',
-  };
-
   return (
     <div className="p-6 bg-muted">
       <div className="max-w-4xl mx-auto">
-        <ResumePreview data={mockData} config={mockConfig} />
+        <ResumePreview data={mockData} />
       </div>
     </div>
   );

@@ -1,233 +1,119 @@
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Mail, Phone, MapPin, Linkedin, Github, Globe, User } from "lucide-react";
+import type { ReactNode } from "react";
 import type { ResumeData } from "@shared/schema";
 
-interface ResumePreviewNewProps {
-  data: ResumeData;
+function dateRange(start?: string, end?: string, current?: boolean) {
+  return [start, current ? "Present" : end].filter(Boolean).join(" – ");
 }
 
-export function ResumePreviewNew({ data }: ResumePreviewNewProps) {
-  const accentColor = data.primaryColor || "#3b82f6";
-  const fullName = `${data.firstName} ${data.lastName}`.trim() || "Your Name";
+function Section({ title, color, children }: { title: string; color: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <h2 className="border-b pb-1 text-sm font-semibold uppercase tracking-wide" style={{ color, borderColor: color }}>{title}</h2>
+      {children}
+    </section>
+  );
+}
 
-  if (data.templateId === 'modern') {
-    return (
-      <div className="p-8 min-h-[1056px]" style={{ fontFamily: 'Inter, sans-serif' }}>
-        <div className="grid grid-cols-3 gap-6">
-          <div className="col-span-1 space-y-6 p-4 rounded-md" style={{ backgroundColor: `${accentColor}10` }}>
-            {data.profilePicture && (
-              <div className="flex justify-center">
-                <Avatar className="h-32 w-32">
-                  <AvatarImage src={data.profilePicture} />
-                  <AvatarFallback><User className="h-16 w-16" /></AvatarFallback>
-                </Avatar>
-              </div>
-            )}
-            
-            <div className="space-y-3 text-sm">
-              {data.email && (
-                <div className="flex items-center gap-2">
-                  <Mail className="h-4 w-4" style={{ color: accentColor }} />
-                  <span className="text-xs break-all">{data.email}</span>
-                </div>
-              )}
-              {data.phone && (
-                <div className="flex items-center gap-2">
-                  <Phone className="h-4 w-4" style={{ color: accentColor }} />
-                  <span className="text-xs">{data.phone}</span>
-                </div>
-              )}
-              {data.location && (
-                <div className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4" style={{ color: accentColor }} />
-                  <span className="text-xs">{data.location}</span>
-                </div>
-              )}
-              {data.linkedin && (
-                <div className="flex items-center gap-2">
-                  <Linkedin className="h-4 w-4" style={{ color: accentColor }} />
-                  <span className="text-xs break-all">{data.linkedin}</span>
-                </div>
-              )}
-              {data.github && (
-                <div className="flex items-center gap-2">
-                  <Github className="h-4 w-4" style={{ color: accentColor }} />
-                  <span className="text-xs break-all">{data.github}</span>
-                </div>
-              )}
-            </div>
+export function ResumePreviewNew({ data }: { data: ResumeData }) {
+  const template = data.templateId;
+  const modern = template === "modern";
+  const visual = template === "visual";
+  const ats = template === "ats";
+  const accent = ats ? "#111827" : data.primaryColor || "#3b82f6";
+  const name = [data.firstName, data.lastName].filter(Boolean).join(" ") || "Your Name";
+  const contacts = [data.email, data.phone, data.location, data.linkedin, data.github, data.portfolio].filter(Boolean);
+  const details = [data.degree, data.specialization].filter(Boolean).join(" · ");
 
-            {data.skills.length > 0 && (
-              <div className="space-y-2">
-                <h3 className="text-sm font-bold uppercase tracking-wide" style={{ color: accentColor }}>
-                  Skills
-                </h3>
-                <div className="flex flex-wrap gap-1">
-                  {data.skills.map((skill) => (
-                    <Badge key={skill.id} variant="secondary" className="text-xs">
-                      {skill.name}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="col-span-2 space-y-6">
-            <div>
-              <h1 className="text-3xl font-bold">{fullName}</h1>
-              {data.targetJobRole && (
-                <p className="text-lg text-muted-foreground mt-1">{data.targetJobRole}</p>
-              )}
-            </div>
-
-            {data.summary && (
-              <div className="space-y-2">
-                <h2 className="text-lg font-bold uppercase tracking-wide pb-1 border-b-2" style={{ borderColor: accentColor }}>
-                  Professional Summary
-                </h2>
-                <p className="text-sm leading-relaxed">{data.summary}</p>
-              </div>
-            )}
-
-            {data.experience.length > 0 && (
-              <div className="space-y-3">
-                <h2 className="text-lg font-bold uppercase tracking-wide pb-1 border-b-2" style={{ borderColor: accentColor }}>
-                  Experience
-                </h2>
-                {data.experience.map((exp) => (
-                  <div key={exp.id} className="space-y-1">
-                    <div className="flex justify-between items-start gap-2">
-                      <h3 className="font-semibold">{exp.title}</h3>
-                      <span className="text-xs text-muted-foreground whitespace-nowrap">
-                        {exp.startDate} - {exp.endDate}
-                      </span>
-                    </div>
-                    <p className="text-sm text-muted-foreground">{exp.company}, {exp.location}</p>
-                    <p className="text-sm">{exp.description}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {data.education.length > 0 && (
-              <div className="space-y-3">
-                <h2 className="text-lg font-bold uppercase tracking-wide pb-1 border-b-2" style={{ borderColor: accentColor }}>
-                  Education
-                </h2>
-                {data.education.map((edu) => (
-                  <div key={edu.id} className="space-y-1">
-                    <div className="flex justify-between items-start gap-2">
-                      <h3 className="font-semibold">{edu.degree}</h3>
-                      <span className="text-xs text-muted-foreground whitespace-nowrap">{edu.endYear}</span>
-                    </div>
-                    <p className="text-sm text-muted-foreground">{edu.institution}, {edu.location}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {data.projects.length > 0 && (
-              <div className="space-y-3">
-                <h2 className="text-lg font-bold uppercase tracking-wide pb-1 border-b-2" style={{ borderColor: accentColor }}>
-                  Projects
-                </h2>
-                {data.projects.map((project) => (
-                  <div key={project.id} className="space-y-1">
-                    <h3 className="font-semibold">{project.name}</h3>
-                    <p className="text-sm">{project.description}</p>
-                    <div className="flex flex-wrap gap-1 mt-1">
-                      {project.technologies.map((tech, idx) => (
-                        <Badge key={idx} variant="outline" className="text-xs">{tech}</Badge>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {data.certifications.length > 0 && (
-              <div className="space-y-2">
-                <h2 className="text-lg font-bold uppercase tracking-wide pb-1 border-b-2" style={{ borderColor: accentColor }}>
-                  Certifications
-                </h2>
-                {data.certifications.map((cert) => (
-                  <div key={cert.id}>
-                    <h3 className="font-semibold text-sm">{cert.name}</h3>
-                    <p className="text-xs text-muted-foreground">{cert.issuer} - {cert.date}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const contactList = contacts.length > 0 && (
+    <ul className={modern ? "space-y-1 break-words text-sm" : "flex flex-wrap gap-x-4 gap-y-1 break-words text-sm"}>
+      {contacts.map((contact, index) => <li key={index}>{contact}</li>)}
+    </ul>
+  );
+  const skills = data.skills.length > 0 && (
+    <Section title="Skills" color={accent}>
+      <p>{data.skills.map((skill) => skill.name).join(" · ")}</p>
+    </Section>
+  );
+  const languages = !!data.languages?.length && (
+    <Section title="Languages" color={accent}>
+      <p>{data.languages.map((language) => [language.language, language.proficiency].filter(Boolean).join(" – ")).join(" · ")}</p>
+    </Section>
+  );
 
   return (
-    <div className="p-8 min-h-[1056px]" style={{ fontFamily: 'Inter, sans-serif' }}>
-      <div className="text-center space-y-2 pb-4 border-b-2" style={{ borderColor: accentColor }}>
-        <h1 className="text-3xl font-bold">{fullName}</h1>
-        {data.targetJobRole && <p className="text-lg text-muted-foreground">{data.targetJobRole}</p>}
-        <div className="flex flex-wrap justify-center gap-4 text-sm text-muted-foreground">
-          {data.email && <span>{data.email}</span>}
-          {data.phone && <span>{data.phone}</span>}
-          {data.location && <span>{data.location}</span>}
+    <article className="min-h-[900px] space-y-5 break-words p-5 text-sm leading-relaxed sm:p-8"
+      style={{ fontFamily: template === "classic" ? "Georgia, serif" : "Inter, Arial, sans-serif" }}>
+      <header className={`flex flex-wrap items-center gap-4 border-b pb-4 ${visual ? "border-t-8 pt-4" : ""}`} style={{ borderColor: accent }}>
+        {!ats && data.profilePicture && <img src={data.profilePicture} alt="" className="h-16 w-16 shrink-0 rounded-full object-cover" />}
+        <div className="min-w-0 flex-1">
+          <h1 className="text-3xl font-bold leading-tight">{name}</h1>
+          {data.targetJobRole && <p className="text-lg" style={{ color: accent }}>{data.targetJobRole}</p>}
+          {!modern && contactList}
+        </div>
+      </header>
+
+      <div className={modern ? "grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] print:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" : "space-y-5"}>
+        {modern && (
+          <aside className="min-w-0 space-y-5 border-l-2 pl-3" style={{ borderColor: accent }}>
+            {contactList && <Section title="Contact" color={accent}>{contactList}</Section>}
+            {skills}
+            {languages}
+          </aside>
+        )}
+        <div className="min-w-0 space-y-5">
+          {data.summary && <Section title="Summary" color={accent}><p className="whitespace-pre-line">{data.summary}</p></Section>}
+          {!modern && skills}
+          {data.experience.length > 0 && (
+            <Section title="Experience" color={accent}>
+              {data.experience.map((item) => (
+                <div key={item.id} className="pb-2">
+                  <h3 className="font-semibold">{item.title} {item.company && `· ${item.company}`}</h3>
+                  <p className="text-muted-foreground">{[item.location, dateRange(item.startDate, item.endDate, item.current)].filter(Boolean).join(" · ")}</p>
+                  <p className="whitespace-pre-line">{item.description}</p>
+                  {!!item.achievements?.length && <ul className="list-disc pl-5">{item.achievements.map((text, index) => <li key={index}>{text}</li>)}</ul>}
+                </div>
+              ))}
+            </Section>
+          )}
+          {(data.education.length > 0 || details) && (
+            <Section title="Education" color={accent}>
+              {data.education.length === 0 && <p>{details}</p>}
+              {data.education.map((item) => (
+                <div key={item.id} className="pb-2">
+                  <h3 className="font-semibold">{item.degree}</h3>
+                  <p>{[item.institution, item.location, dateRange(item.startYear, item.endYear, item.current), item.gpa].filter(Boolean).join(" · ")}</p>
+                  {item.achievements && <p className="whitespace-pre-line">{item.achievements}</p>}
+                </div>
+              ))}
+            </Section>
+          )}
+          {data.projects.length > 0 && (
+            <Section title="Projects" color={accent}>
+              {data.projects.map((item) => (
+                <div key={item.id} className="pb-2">
+                  <h3 className="font-semibold">{item.name}</h3>
+                  <p className="whitespace-pre-line">{item.description}</p>
+                  <p>{[item.technologies.join(", "), dateRange(item.startDate, item.endDate), item.link].filter(Boolean).join(" · ")}</p>
+                </div>
+              ))}
+            </Section>
+          )}
+          {data.certifications.length > 0 && (
+            <Section title="Certifications" color={accent}>
+              {data.certifications.map((item) => (
+                <div key={item.id} className="pb-2">
+                  <h3 className="font-semibold">{item.name}</h3>
+                  <p>{[item.issuer, dateRange(item.date, item.expiryDate), item.credentialId, item.link].filter(Boolean).join(" · ")}</p>
+                </div>
+              ))}
+            </Section>
+          )}
+          {!modern && languages}
+          {data.customSections?.map((section) => (
+            <Section key={section.id} title={section.title} color={accent}><p className="whitespace-pre-line">{section.content}</p></Section>
+          ))}
         </div>
       </div>
-
-      <div className="mt-6 space-y-6">
-        {data.summary && (
-          <div className="space-y-2">
-            <h2 className="text-lg font-bold" style={{ color: accentColor }}>SUMMARY</h2>
-            <p className="text-sm leading-relaxed">{data.summary}</p>
-          </div>
-        )}
-
-        {data.experience.length > 0 && (
-          <div className="space-y-3">
-            <h2 className="text-lg font-bold" style={{ color: accentColor }}>EXPERIENCE</h2>
-            {data.experience.map((exp) => (
-              <div key={exp.id} className="space-y-1">
-                <div className="flex justify-between">
-                  <h3 className="font-semibold">{exp.title}</h3>
-                  <span className="text-sm text-muted-foreground">{exp.startDate} - {exp.endDate}</span>
-                </div>
-                <p className="text-sm text-muted-foreground">{exp.company}, {exp.location}</p>
-                <p className="text-sm">{exp.description}</p>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {data.education.length > 0 && (
-          <div className="space-y-3">
-            <h2 className="text-lg font-bold" style={{ color: accentColor }}>EDUCATION</h2>
-            {data.education.map((edu) => (
-              <div key={edu.id}>
-                <div className="flex justify-between">
-                  <h3 className="font-semibold">{edu.degree}</h3>
-                  <span className="text-sm text-muted-foreground">{edu.endYear}</span>
-                </div>
-                <p className="text-sm text-muted-foreground">{edu.institution}, {edu.location}</p>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {data.skills.length > 0 && (
-          <div className="space-y-2">
-            <h2 className="text-lg font-bold" style={{ color: accentColor }}>SKILLS</h2>
-            <div className="flex flex-wrap gap-2">
-              {data.skills.map((skill) => (
-                <Badge key={skill.id} variant="secondary">{skill.name}</Badge>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+    </article>
   );
 }

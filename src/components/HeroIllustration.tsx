@@ -1,15 +1,15 @@
-import { motion } from 'framer-motion';
-
 export default function HeroIllustration() {
     return (
         <div className="w-full h-full flex items-center justify-center p-4">
-            <motion.img
+            <img
                 src="/mainsvg/hero.svg"
                 alt="CareerFlow Hero Illustration"
                 className="w-full h-full object-contain max-h-[650px] drop-shadow-2xl"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.8, ease: "easeOut" }}
+                style={{
+                    opacity: 1,
+                    transform: 'scale(1)',
+                    transition: 'opacity 800ms cubic-bezier(0.16, 1, 0.3, 1), transform 800ms cubic-bezier(0.16, 1, 0.3, 1)',
+                }}
             />
         </div>
     );

@@ -1,342 +1,195 @@
-import { useRef, useState, useEffect, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createVoiceCapture, type CapturePhase } from "./speechCapture";
 
-// --- Configuration ---
-// Popular Murf Voices:
-// "en-US-natalie" (Female, Professional)
-// "en-US-ryan" (Male, Deep)
-// "en-US-miles" (Male, Calm)
-const DEFAULT_VOICE_ID = "en-US-ryan"; 
+type Phase = CapturePhase | "idle" | "thinking" | "speaking";
+type SendTurn = (text: string, signal: AbortSignal, onReply: (chunk: string) => void) => Promise<void>;
 
-// Model selection: GEN2 is generally better quality
-const MURF_MODEL = "GEN2"; 
+const speechChunkLimit = 190;
 
-type OnTranscript = (transcript: string) => void;
-
-interface UseTeacherSessionReturn {
-  start: (initialPrompt: string, onTranscript: OnTranscript) => Promise<void>;
-  end: () => void;
-  speak: (text: string) => void; // <--- ADDED: You need this to make the AI reply!
-  stopSpeaking: () => void;
-  listening: boolean;
-  speaking: boolean;
-  processing: boolean;
-  transcript: string;
-  volume: number; // 0-100 (Visualizer)
+function speechBoundary(text: string) {
+  for (const end of text.matchAll(/[.!?](?=\s|$)|\n/g)) {
+    const index = end.index ?? 0;
+    if (index >= speechChunkLimit) break;
+    if (end[0] === "." && /\b(?:mr|ms|mrs|dr|prof|vs|[a-z])\.$/i.test(text.slice(0, index + 1))) continue;
+    return index + 1;
+  }
+  if (text.length <= speechChunkLimit) return 0;
+  const space = text.lastIndexOf(" ", speechChunkLimit);
+  return space >= 80 ? space + 1 : speechChunkLimit;
 }
 
-export const useTeacherSession = (apiKeys: string[]): UseTeacherSessionReturn => {
-  // --- State ---
-  const [listening, setListening] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
-  const [processing, setProcessing] = useState(false);
+export function useTeacherSession() {
+  const [phase, setPhase] = useState<Phase>("idle");
   const [transcript, setTranscript] = useState("");
-  const [volume, setVolume] = useState(0);
+  const [error, setError] = useState("");
+  const [automatic, setAutomatic] = useState(true);
+  const automaticRef = useRef(true);
+  const session = useRef<{
+    end: () => void;
+    listen: () => void;
+    finish: () => void;
+    setAutomatic: (value: boolean) => void;
+  } | null>(null);
 
-  // --- Refs ---
-  const recognitionRef = useRef<any | null>(null);
-  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const onTranscriptRef = useRef<OnTranscript | null>(null);
-  
-  // Audio Engine
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const sourceNodeRef = useRef<AudioBufferSourceNode | null>(null);
-  const gainNodeRef = useRef<GainNode | null>(null);
-  
-  // Queue & Rotation
-  const audioQueueRef = useRef<AudioBuffer[]>([]);
-  const synthesisQueueRef = useRef<string[]>([]);
-  const isPlayingRef = useRef(false);
-  const isFetchingRef = useRef(false);
-  const keyIndexRef = useRef(0); // For rotation
-
-  // --- Helper: Key Rotation ---
-  const getNextKey = () => {
-    if (!apiKeys || apiKeys.length === 0) return null;
-    const key = apiKeys[keyIndexRef.current % apiKeys.length];
-    keyIndexRef.current += 1; // Increment for next time
-    return key;
-  };
-
-  // --- Audio Context & Visualizer ---
-  const initAudioContext = useCallback(() => {
-    if (!audioContextRef.current) {
-      const AudioContextClass = (window as any).AudioContext || (window as any).webkitAudioContext;
-      const ctx = new AudioContextClass();
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      
-      const gainNode = ctx.createGain();
-      gainNode.connect(ctx.destination);
-
-      audioContextRef.current = ctx;
-      analyserRef.current = analyser;
-      gainNodeRef.current = gainNode;
-    }
-    // Browser policy requires user gesture to resume audio
-    if (audioContextRef.current?.state === "suspended") {
-      audioContextRef.current.resume();
-    }
+  const end = useCallback(() => {
+    session.current?.end();
+    session.current = null;
+    setPhase("idle");
+    setTranscript("");
+    setError("");
   }, []);
 
-  // Visualizer Loop
-  useEffect(() => {
-    let animationFrame: number;
-    const updateVolume = () => {
-      if (analyserRef.current) {
-        const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
-        analyserRef.current.getByteFrequencyData(dataArray);
-        const avg = dataArray.reduce((a, b) => a + b) / dataArray.length;
-        setVolume(Math.min(100, Math.round(avg * 2.5)));
-      }
-      animationFrame = requestAnimationFrame(updateVolume);
-    };
-    updateVolume();
-    return () => cancelAnimationFrame(animationFrame);
-  }, []);
+  useEffect(() => () => session.current?.end(), []);
 
-  // --- Murf AI Text-to-Speech Logic ---
+  function toggleAutomatic(value: boolean) {
+    automaticRef.current = value;
+    setAutomatic(value);
+    session.current?.setAutomatic(value);
+  }
 
-  const base64ToArrayBuffer = (base64: string) => {
-    const binaryString = window.atob(base64);
-    const len = binaryString.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
-    return bytes.buffer;
-  };
-
-  const fetchAudioForSentence = async (text: string) => {
-    const apiKey = getNextKey();
-    if (!apiKey) {
-      console.warn("No API Keys provided for Murf");
-      return null;
-    }
-
-    try {
-      // Using generate endpoint with Base64 to avoid CORS/URL expiry issues
-      const response = await fetch("https://api.murf.ai/v1/speech/generate", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "api-key": apiKey,
-        },
-        body: JSON.stringify({
-          text: text,
-          voiceId: DEFAULT_VOICE_ID,
-          style: "Conversational",
-          rate: 10, // Slight speed up for "Live" feel
-          pitch: 0,
-          sampleRate: 44100,
-          format: "MP3",
-          encodeAsBase64: true, // Crucial for client-side handling
-          modelVersion: MURF_MODEL,
-        }),
-      });
-
-      if (!response.ok) {
-        console.warn(`Murf API Error with key index ${keyIndexRef.current - 1}`, response.status);
-        // Retry logic could go here, but for now we skip to avoid hanging
-        return null;
-      }
-
-      const data = await response.json();
-      if (data.encodedAudio) {
-        return base64ToArrayBuffer(data.encodedAudio);
-      }
-      return null;
-    } catch (e) {
-      console.error("Murf Fetch Error", e);
-      return null;
-    }
-  };
-
-  const playNextInQueue = async () => {
-    if (!audioContextRef.current || audioQueueRef.current.length === 0) {
-      isPlayingRef.current = false;
-      setSpeaking(false);
-      
-      // If queue empty and no fetching, resume listening
-      if (synthesisQueueRef.current.length === 0 && !isFetchingRef.current) {
-        startRecognitionInternal();
-      }
+  function start(send: SendTurn) {
+    end();
+    if (!window.isSecureContext) {
+      setError("Voice requires HTTPS or localhost. You can still type your message.");
       return;
     }
 
-    isPlayingRef.current = true;
-    setSpeaking(true);
+    const synth = window.speechSynthesis;
+    const canSpeak = Boolean(synth) && typeof SpeechSynthesisUtterance !== "undefined";
+    const language = navigator.language || "en-US";
+    let active = true;
+    let controller: AbortController | null = null;
+    let utterance: SpeechSynthesisUtterance | null = null;
+    let playbackTimer: ReturnType<typeof setTimeout> | undefined;
+    let pending = "";
+    let queue: string[] = [];
+    let playbackFailed = false;
 
-    const audioBuffer = audioQueueRef.current.shift()!;
-    
-    // Connect Source -> Analyser -> Gain -> Speakers
-    const source = audioContextRef.current.createBufferSource();
-    source.buffer = audioBuffer;
-    
-    if (analyserRef.current && gainNodeRef.current) {
-      source.connect(analyserRef.current);
-      analyserRef.current.connect(gainNodeRef.current);
+    const capture = createVoiceCapture({
+      phase: setPhase,
+      transcript: setTranscript,
+      error: setError,
+      submit: (text) => void submit(text),
+    }, automaticRef.current);
+
+    function interrupt() {
+      controller?.abort();
+      controller = null;
+      queue = [];
+      pending = "";
+      clearTimeout(playbackTimer);
+      if (utterance) {
+        utterance.onend = utterance.onerror = null;
+        utterance = null;
+        synth?.cancel();
+      }
     }
 
-    sourceNodeRef.current = source;
-    source.start(0);
+    function speakNext() {
+      if (!active || !canSpeak || utterance || !queue.length || playbackFailed) return;
+      const current = new SpeechSynthesisUtterance(queue.shift()!);
+      current.lang = language;
+      utterance = current;
+      setPhase("speaking");
 
-    source.onended = () => {
-      sourceNodeRef.current = null;
-      // Slight pause between sentences for breath
-      setTimeout(() => playNextInQueue(), 150);
-    };
-  };
-
-  const processTextQueue = async () => {
-    if (isFetchingRef.current || synthesisQueueRef.current.length === 0) return;
-
-    isFetchingRef.current = true;
-    const text = synthesisQueueRef.current.shift()!;
-
-    const rawBuffer = await fetchAudioForSentence(text);
-    
-    if (rawBuffer && audioContextRef.current) {
-      try {
-        const decodedBuffer = await audioContextRef.current.decodeAudioData(rawBuffer);
-        audioQueueRef.current.push(decodedBuffer);
-
-        if (!isPlayingRef.current) {
-          playNextInQueue();
+      function settle(failed = false) {
+        if (utterance !== current) return;
+        clearTimeout(playbackTimer);
+        utterance = null;
+        if (failed) {
+          playbackFailed = true;
+          queue = [];
+          synth.cancel();
+          setError("Audio playback stopped. You can read the reply in the conversation.");
         }
-      } catch (e) {
-        console.error("Audio Decode Error", e);
+        if (queue.length) speakNext();
+        else if (controller) setPhase("thinking");
+        else capture.start();
+      }
+
+      current.onend = () => settle();
+      current.onerror = () => settle(true);
+      playbackTimer = setTimeout(() => settle(true), Math.max(15_000, current.text.length * 190));
+      try {
+        synth.speak(current);
+      } catch {
+        settle(true);
       }
     }
 
-    isFetchingRef.current = false;
-    processTextQueue(); // Pipeline: fetch next while playing current
-  };
-
-  // This is the function you call to make the AI speak
-  const speakText = async (text: string) => {
-    stopRecognitionInternal(); // Stop listening while speaking
-    setProcessing(false);
-
-    // Split text into sentences for better streaming flow
-    const sentences = text.match(/[^.!?]+[.!?]+["']?|[^.!?]+$/g) || [text];
-    synthesisQueueRef.current = sentences.map((s) => s.trim()).filter(Boolean);
-    
-    processTextQueue();
-  };
-
-  const stopSpeaking = useCallback(() => {
-    if (sourceNodeRef.current) {
-      sourceNodeRef.current.stop();
-      sourceNodeRef.current = null;
+    function enqueue(text: string) {
+      if (!canSpeak || playbackFailed) return;
+      const clean = text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*#_`~]/g, "").trim();
+      if (!clean) return;
+      queue.push(clean);
+      speakNext();
     }
-    audioQueueRef.current = [];
-    synthesisQueueRef.current = [];
-    isPlayingRef.current = false;
-    setSpeaking(false);
-  }, []);
 
-  // --- Speech Recognition (Microphone) ---
-  
-  const startRecognitionInternal = () => {
-    if (recognitionRef.current) return;
-    if (typeof window === "undefined") return;
-
-    // Connect Mic to Visualizer
-    initAudioContext();
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
-      if (audioContextRef.current && analyserRef.current) {
-        const source = audioContextRef.current.createMediaStreamSource(stream);
-        source.connect(analyserRef.current);
+    function receive(chunk: string, finished = false) {
+      pending += chunk;
+      let end = speechBoundary(pending);
+      while (end > 0) {
+        enqueue(pending.slice(0, end));
+        pending = pending.slice(end);
+        end = speechBoundary(pending);
       }
-    }).catch(e => console.warn("Mic visualizer failed", e));
-
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
-
-    const recog = new SpeechRecognition();
-    recog.continuous = true;
-    recog.interimResults = true;
-    recog.lang = "en-US";
-
-    recog.onresult = (event: any) => {
-      if (isPlayingRef.current) return; // Don't listen while AI talks
-
-      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
-
-      let final = "";
-      let interim = "";
-      for (let i = event.resultIndex; i < event.results.length; ++i) {
-        if (event.results[i].isFinal) final += event.results[i][0].transcript;
-        else interim += event.results[i][0].transcript;
+      if (finished) {
+        enqueue(pending);
+        pending = "";
       }
+    }
 
-      const currentText = (final + interim).trim();
-      if (currentText) {
-        setTranscript(currentText);
-        
-        // "Soft VAD": Wait 1.2s for silence before sending
-        silenceTimerRef.current = setTimeout(() => {
-          if (onTranscriptRef.current) {
-            setProcessing(true);
-            stopSpeaking();
-            onTranscriptRef.current(currentText);
-          }
-        }, 1200);
+    async function submit(text: string) {
+      if (!active || controller) return;
+      setPhase("thinking");
+      setError(canSpeak ? "" : "Spoken replies are unavailable in this browser. The reply will appear in chat.");
+      playbackFailed = false;
+      const turn = new AbortController();
+      controller = turn;
+      try {
+        await send(text, turn.signal, (chunk) => {
+          if (controller === turn) receive(chunk);
+        });
+        if (controller === turn) receive("", true);
+      } catch {
+        if (controller === turn) setError("Sancara could not finish that reply. Please try again.");
+      } finally {
+        if (controller === turn) {
+          pending = "";
+          controller = null;
+          if (!utterance) capture.start();
+        }
       }
+    }
+
+    session.current = {
+      end() {
+        active = false;
+        capture.halt();
+        interrupt();
+      },
+      listen() {
+        capture.halt();
+        interrupt();
+        setError("");
+        capture.start();
+      },
+      finish: capture.finish,
+      setAutomatic: capture.setAutomatic,
     };
-
-    recog.start();
-    recognitionRef.current = recog;
-    setListening(true);
-  };
-
-  const stopRecognitionInternal = () => {
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
-      recognitionRef.current = null;
-    }
-    setListening(false);
-  };
-
-  // --- Public Methods ---
-
-  const start = async (initialPrompt: string, onTranscript: OnTranscript) => {
-    onTranscriptRef.current = onTranscript;
-    initAudioContext();
-    
-    if (initialPrompt) {
-      await speakText(initialPrompt);
-    } else {
-      startRecognitionInternal();
-    }
-  };
-
-  const end = () => {
-    stopRecognitionInternal();
-    stopSpeaking();
-    if (audioContextRef.current) {
-      audioContextRef.current.close();
-      audioContextRef.current = null;
-    }
-  };
-
-  // Cleanup
-  useEffect(() => {
-    return () => end();
-  }, []);
+    if (!canSpeak) setError("Spoken replies are unavailable in this browser. Replies will appear in chat.");
+    capture.start();
+  }
 
   return {
     start,
     end,
-    speak: speakText, // EXPOSED HERE
-    stopSpeaking,
-    listening,
-    speaking,
-    processing,
+    listen: () => session.current?.listen(),
+    finish: () => session.current?.finish(),
+    setAutomatic: toggleAutomatic,
+    automatic,
+    phase,
     transcript,
-    volume,
+    error,
   };
-};
-
-export default useTeacherSession;
+}

@@ -1,4 +1,5 @@
 import { Card } from "@/components/ui/card";
+import { selectionControl } from "./selectionControl";
 import { Check, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ResumeData } from "@shared/schema";
@@ -14,7 +15,7 @@ interface ToneSelectionProps {
 export function ToneSelection({ data, updateData, onNext, onBack }: ToneSelectionProps) {
   const handleToneSelect = (toneId: typeof writingTones[number]['id']) => {
     updateData({ writingTone: toneId });
-    setTimeout(() => onNext(), 300);
+    onNext();
   };
 
   return (
@@ -48,7 +49,7 @@ export function ToneSelection({ data, updateData, onNext, onBack }: ToneSelectio
                 ? 'border-primary ring-2 ring-primary/20 bg-primary/5'
                 : 'hover:border-primary/50'
             }`}
-            onClick={() => handleToneSelect(tone.id)}
+            {...selectionControl(() => handleToneSelect(tone.id))}
             data-testid={`card-tone-${tone.id}`}
             style={{ animationDelay: `${index * 0.05}s` }}
           >

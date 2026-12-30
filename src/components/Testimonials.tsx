@@ -1,8 +1,9 @@
 "use client";
 
 import { Star } from "lucide-react";
-import { motion, useInView, AnimatePresence } from "framer-motion";
 import { useRef, useState, useEffect, useCallback } from "react";
+import { Reveal, StaggeredReveal } from "@/hooks/useAppleScrollAnimation";
+import { AnimatePresence } from "framer-motion";
 
 const testimonials = [
     {
@@ -47,23 +48,8 @@ const testimonials = [
     },
 ];
 
-const cardVariants = {
-    hidden: { opacity: 0, y: 40, scale: 0.95 },
-    visible: (i: number) => ({
-        opacity: 1,
-        y: 0,
-        scale: 1,
-        transition: {
-            delay: i * 0.12,
-            duration: 0.65,
-            ease: [0.16, 1, 0.3, 1],
-        },
-    }),
-};
-
 export default function Testimonials() {
     const sectionRef = useRef<HTMLElement>(null);
-    const isInView = useInView(sectionRef, { once: true, margin: "-80px" });
 
     // Carousel state for mobile
     const [activeIndex, setActiveIndex] = useState(0);
@@ -93,49 +79,53 @@ export default function Testimonials() {
         >
             <div className="max-w-[1120px] mx-auto">
                 {/* Section Header */}
-                <motion.div
-                    className="text-center mb-16 md:mb-20"
-                    initial={{ opacity: 0, y: 30 }}
-                    animate={isInView ? { opacity: 1, y: 0 } : {}}
-                    transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-                >
-                    <p className="text-primary text-sm font-medium tracking-wide mb-4">
-                        Real Stories
-                    </p>
-                    <h2 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-[-0.03em] leading-[1.08] text-foreground mb-5">
-                        Trusted by
-                        <br className="hidden sm:block" />
-                        <span className="text-foreground/30"> thousands.</span>
-                    </h2>
-                </motion.div>
+                <Reveal direction="up" delay={0} duration={700} distance={40}>
+                    <div className="text-center mb-16 md:mb-20">
+                        <p className="text-primary text-sm font-medium tracking-wide mb-4">
+                            Real Stories
+                        </p>
+                        <h2 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-[-0.03em] leading-[1.08] text-foreground mb-5">
+                            Trusted by
+                            <br className="hidden sm:block" />
+                            <span className="text-foreground/30"> thousands.</span>
+                        </h2>
+                    </div>
+                </Reveal>
 
-                {/* Desktop: Grid of 3 cards */}
-                <div className="hidden md:grid md:grid-cols-3 gap-5">
+                {/* Desktop: Grid of 3 cards - Staggered reveal */}
+                <StaggeredReveal
+                    stagger={120}
+                    direction="up"
+                    delay={100}
+                    duration={650}
+                    distance={40}
+                    triggerOnce={true}
+                    threshold={0.1}
+                    className="hidden md:grid md:grid-cols-3 gap-5"
+                >
                     {testimonials.slice(0, 3).map((testimonial, index) => (
-                        <motion.div
+                        <div
                             key={index}
-                            custom={index}
-                            variants={cardVariants}
-                            initial="hidden"
-                            animate={isInView ? "visible" : "hidden"}
                             className="card-interactive h-full"
-                            whileHover={{ y: -6 }}
                         >
                             <div
                                 className="relative h-full p-8 md:p-10 rounded-3xl flex flex-col"
                                 style={{ background: "var(--background)", border: "1px solid var(--border)" }}
                             >
-                                {/* Stars – animated */}
+                                {/* Stars */}
                                 <div className="flex gap-0.5 mb-6">
                                     {[...Array(testimonial.rating)].map((_, i) => (
-                                        <motion.div
+                                        <div
                                             key={i}
-                                            initial={{ opacity: 0, scale: 0 }}
-                                            animate={isInView ? { opacity: 1, scale: 1 } : {}}
-                                            transition={{ delay: index * 0.12 + i * 0.05 + 0.3, type: "spring", stiffness: 300 }}
+                                            style={{
+                                                opacity: 1,
+                                                transform: 'scale(1)',
+                                                transition: `opacity 300ms cubic-bezier(0.34, 1.56, 0.64, 1), transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1)`,
+                                                transitionDelay: `${index * 120 + i * 50 + 300}ms`,
+                                            }}
                                         >
                                             <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                                        </motion.div>
+                                        </div>
                                     ))}
                                 </div>
 
@@ -158,22 +148,24 @@ export default function Testimonials() {
                                     </div>
                                 </div>
                             </div>
-                        </motion.div>
+                        </div>
                     ))}
-                </div>
+                </StaggeredReveal>
 
                 {/* Mobile: Carousel */}
                 <div className="md:hidden relative">
                     <div className="overflow-hidden rounded-3xl">
                         <AnimatePresence mode="wait">
-                            <motion.div
+                            <div
                                 key={activeIndex}
-                                initial={{ opacity: 0, x: 60 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                exit={{ opacity: 0, x: -60 }}
-                                transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                                style={{
+                                    opacity: 1,
+                                    transform: 'translateX(0)',
+                                    transition: 'opacity 400ms cubic-bezier(0.16, 1, 0.3, 1), transform 400ms cubic-bezier(0.16, 1, 0.3, 1)',
+                                    background: "var(--background)",
+                                    border: "1px solid var(--border)",
+                                }}
                                 className="p-8 rounded-3xl"
-                                style={{ background: "var(--background)", border: "1px solid var(--border)" }}
                             >
                                 <div className="flex gap-0.5 mb-4">
                                     {[...Array(testimonials[activeIndex].rating)].map((_, i) => (
@@ -197,7 +189,7 @@ export default function Testimonials() {
                                         </div>
                                     </div>
                                 </div>
-                            </motion.div>
+                            </div>
                         </AnimatePresence>
                     </div>
 
@@ -208,14 +200,12 @@ export default function Testimonials() {
                                 key={i}
                                 onClick={() => goTo(i)}
                                 className={`w-2 h-2 rounded-full transition-all duration-300 ${i === activeIndex ? "bg-primary w-6" : "bg-foreground/15"
-                                    }`}
+                                    }`} 
                                 aria-label={`Go to testimonial ${i + 1}`}
                             />
                         ))}
                     </div>
                 </div>
-
-
             </div>
         </section>
     );

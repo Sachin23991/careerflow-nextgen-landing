@@ -1,90 +1,54 @@
-import { useNavigate } from "react-router-dom";
-import "./resumebuilderhome.page.css";
-import { HeroSection } from "@/components/HeroSection";
-import { Card } from "@/components/ui/card";
+import { ArrowRight, AudioLines, FileText } from "lucide-react";
+import { Link } from "react-router-dom";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { Sparkles, Download, Palette } from "lucide-react";
+import "./landing.css";
 
-export default function Home() {
-  const navigate = useNavigate();
+const templates = [
+  ["Classic", "A traditional layout with clear sections and serif headings."],
+  ["Modern", "A two-column layout with a sidebar for contact details and skills."],
+  ["Minimalist", "A simple single-column layout with a restrained accent."],
+  ["Visual", "A colored header and a prominent name and role."],
+  ["ATS-friendly", "A plain, single-column layout for straightforward text extraction."],
+];
 
+export default function ResumeBuilderHome() {
   return (
-    <div className="min-h-screen resumebuilderHomeRoot">
-      <header className="resumeHeader border-b">
-        <div className="container px-4 py-4 flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            {/* left logo: replaces the "R" box */}
-            <button
-              onClick={() => navigate('/')}
-              aria-label="Go to home"
-              className="h-8 w-8 rounded-md bg-transparent flex items-center justify-center focus:outline-none"
-            >
-              {/* use public/logo.png */}
-              <img src="/logo.png" alt="Resume Builder logo" className="h-8 w-8 object-contain logoImg" />
-            </button>
-
-            <span className="font-semibold text-lg">Resume Builder</span>
-          </div>
-
-          {/* right controls: Dashboard button + ThemeToggle */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => navigate('/dashboard')}
-              aria-label="Return to dashboard"
-              className="flex items-center gap-2 px-3 py-1 rounded-md bg-transparent hover:bg-accent/10 focus:outline-none"
-            >
-              {/* small logo/icon from public folder */}
-              <img src="/logo.png" alt="Dashboard" className="h-4 w-4 object-contain logoImg" />
-              <span className="hidden sm:inline text-sm">Dashboard</span>
-            </button>
-
-            <ThemeToggle />
-          </div>
+    <div className="landing">
+      <header className="landing-header">
+        <div className="landing-wrap landing-nav">
+          <Link to="/" className="landing-brand"><span className="landing-brand-mark"><AudioLines size={20} aria-hidden="true" /></span>CareerFlow</Link>
+          <div className="landing-nav-actions"><ThemeToggle /><Link className="landing-nav-signin" to="/dashboard">Dashboard</Link></div>
         </div>
       </header>
-      
-      <HeroSection onGetStarted={() => navigate('/resume-builder/builder')} />
-      
-      <section className="container px-4 py-16">
-        <div className="text-center space-y-4 mb-12">
-          <h2 className="text-3xl font-bold">Why Choose Our Resume Builder?</h2>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Tailored for the Indian job market with intelligent features
-          </p>
-        </div>
-        
-        <div className="grid md:grid-cols-3 gap-6">
-          <Card className="p-6 space-y-4">
-            <div className="h-12 w-12 rounded-md bg-primary/10 flex items-center justify-center">
-              <Sparkles className="h-6 w-6 text-primary" />
+      <main>
+        <section className="landing-wrap landing-hero">
+          <div className="landing-hero-copy">
+            <h1>Build a resume <em>you can tailor.</em></h1>
+            <p>Add your experience, choose a layout, and export a clean document for your next application.</p>
+            <div className="landing-actions">
+              <Link className="landing-button landing-button-primary" to="/resume-builder/builder" data-testid="button-get-started"><FileText size={18} aria-hidden="true" /> Open resume builder</Link>
+              <a className="landing-button landing-button-secondary" href="#templates" data-testid="button-view-templates">View templates <ArrowRight size={16} aria-hidden="true" /></a>
             </div>
-            <h3 className="text-xl font-semibold">AI-Powered Suggestions</h3>
-            <p className="text-muted-foreground">
-              Get intelligent content recommendations based on your role, degree, and desired tone
-            </p>
-          </Card>
-          
-          <Card className="p-6 space-y-4">
-            <div className="h-12 w-12 rounded-md bg-primary/10 flex items-center justify-center">
-              <Download className="h-6 w-6 text-primary" />
+          </div>
+          <figure className="landing-example">
+            <figcaption>Example profile</figcaption>
+            <blockquote>Avery Patel</blockquote>
+            <div className="mt-2 space-y-3 text-sm leading-relaxed">
+              <p className="font-semibold">Product designer</p>
+              <p>Designed an onboarding flow for first-time customers, using feedback from interviews and usability tests.</p>
+              <p className="border-t border-[color:var(--line)] pt-3"><strong>Skills</strong><br />User research · Prototyping · Accessibility</p>
             </div>
-            <h3 className="text-xl font-semibold">Multiple Templates</h3>
-            <p className="text-muted-foreground">
-              Choose from Classic, Modern, Minimalist, Visual, and ATS-friendly formats
-            </p>
-          </Card>
-          
-          <Card className="p-6 space-y-4">
-            <div className="h-12 w-12 rounded-md bg-primary/10 flex items-center justify-center">
-              <Palette className="h-6 w-6 text-primary" />
+          </figure>
+        </section>
+        <section id="templates" className="landing-section landing-tools">
+          <div className="landing-wrap">
+            <h2>Choose a layout for your resume</h2>
+            <div className="landing-grid">
+              {templates.map(([name, description]) => <article className="landing-card" key={name}><h3>{name}</h3><p>{description}</p></article>)}
             </div>
-            <h3 className="text-xl font-semibold">Fully Customizable</h3>
-            <p className="text-muted-foreground">
-              Customize colors, fonts, sections, and layout to match your personal brand
-            </p>
-          </Card>
-        </div>
-      </section>
+          </div>
+        </section>
+      </main>
     </div>
   );
 }

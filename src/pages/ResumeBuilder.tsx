@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./resumeBuilder.page.css";
-import { useResume } from "@/lib/resume-context";
+import { resumeDraftKey, useResume } from "@/lib/resume-context";
 import { Progress } from "@/components/ui/progress";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { StreamSelection } from "@/components/resume-builder/StreamSelection";
@@ -19,9 +19,21 @@ import { TemplateSelectionStep } from "@/components/resume-builder/TemplateSelec
 import { FinalPreviewStep } from "@/components/resume-builder/FinalPreviewStep";
 
 export default function ResumeBuilder() {
-  const { resumeData, updateResumeData } = useResume();
+  const { resumeData, updateResumeData, resetResumeData } = useResume();
   const navigate = useNavigate();
-  const [currentStep, setCurrentStep] = useState(0);
+  const stepKey = resumeDraftKey + "-step";
+  const [currentStep, setCurrentStep] = useState(() => {
+    try {
+      const step = Number(sessionStorage.getItem(stepKey));
+      return sessionStorage.getItem(resumeDraftKey) && Number.isInteger(step) && step >= 0 && step <= 12 ? step : 0;
+    } catch {
+      return 0;
+    }
+  });
+
+  useEffect(() => {
+    try { sessionStorage.setItem(stepKey, String(currentStep)); } catch { /* The open form remains usable. */ }
+  }, [currentStep, stepKey]);
 
   const steps = [
     { component: StreamSelection, name: "Stream" },
@@ -58,24 +70,6 @@ export default function ResumeBuilder() {
     ? steps[currentStep].component 
     : null;
 
-  // auto-advance for selection-style steps (0:Stream,1:Degree,2:JobRole,3:Tone,11:Template)
-  const autoAdvanceSteps = new Set<number>([0, 1, 2, 3, 11]);
-
-  // wrapper that delegates to resume context update and auto-advances on selection steps
-  const updateDataAndMaybeAdvance = (patch: any) => {
-    // forward update to context
-    updateResumeData(patch);
-
-    // if current step is a selection step, advance immediately (small delay for UX)
-    if (autoAdvanceSteps.has(currentStep)) {
-      // small timeout to let child updates settle — adjust if needed
-      setTimeout(() => {
-        setCurrentStep((s) => Math.min(s + 1, steps.length));
-        window.scrollTo(0, 0);
-      }, 120);
-    }
-  };
-
   return (
     <div className="min-h-screen flex flex-col resumeBuilderRoot">
       <header className="resumeHeader border-b sticky top-0 z-50">
@@ -87,7 +81,7 @@ export default function ResumeBuilder() {
               aria-label="Resume Builder Home"
               className="flex items-center gap-3 focus:outline-none"
             >
-              <img src="/logo.png" alt="Logo" className="h-8 w-8 object-contain logoImg" />
+              <img src="/careerflow-mark.webp" alt="" width={32} height={32} className="object-contain logoImg" />
               <div>
                 <span className="font-semibold">Resume Builder</span>
                 <p className="text-xs text-muted-foreground">
@@ -104,7 +98,7 @@ export default function ResumeBuilder() {
                   aria-label="Go to dashboard"
                   className="flex items-center gap-2 px-3 py-1 rounded-md bg-transparent hover:bg-accent/10 focus:outline-none"
                 >
-                  <img src="/logo.png" alt="Dashboard" className="h-4 w-4 object-contain logoImg" />
+                  <img src="/careerflow-mark.webp" alt="" width={16} height={16} className="object-contain logoImg" />
                   <span className="hidden sm:inline text-sm">Dashboard</span>
                 </button>
               )}
@@ -120,7 +114,7 @@ export default function ResumeBuilder() {
         {CurrentStepComponent ? (
           <CurrentStepComponent
             data={resumeData}
-            updateData={updateDataAndMaybeAdvance}
+            updateData={updateResumeData}
             onNext={handleNext}
             onBack={handleBack}
           />
@@ -129,6 +123,11 @@ export default function ResumeBuilder() {
             data={resumeData}
             onBack={handleBack}
             onEdit={(step) => setCurrentStep(step)}
+            onReset={() => {
+              resetResumeData();
+              setCurrentStep(0);
+              window.scrollTo(0, 0);
+            }}
           />
         )}
       </main>

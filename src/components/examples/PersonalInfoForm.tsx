@@ -1,9 +1,8 @@
-import { PersonalInfoForm } from '../PersonalInfoForm';
+import { PersonalInfoForm, type PersonalInfo } from '../PersonalInfoForm';
 import { useState } from 'react';
-import type { ResumeData } from '@shared/schema';
 
 export default function PersonalInfoFormExample() {
-  const [data, setData] = useState<ResumeData['personalInfo']>({
+  const [data, setData] = useState<PersonalInfo>({
     name: 'Priya Sharma',
     email: 'priya.sharma@example.com',
     phone: '+91 98765 43210',

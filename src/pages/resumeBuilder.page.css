@@ -27,3 +27,50 @@
   background-color: transparent !important;
   display: block;
 }
+@media print {
+  @page { margin: 12mm; }
+
+  body:has(.resume-print-preview) {
+    background: white !important;
+  }
+
+  .resumeBuilderRoot > :not(main),
+  .resume-final > :not(.resume-print-preview) {
+    display: none !important;
+  }
+
+  .resumeBuilderRoot,
+  .resumeBuilderRoot > main,
+  .resume-print-preview,
+  .resume-print-preview > div,
+  .resume-print-preview > div > article {
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: white !important;
+    color: #111827 !important;
+  }
+
+  .resume-print-preview {
+    --foreground: #111827;
+    --muted-foreground: #374151;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .resume-print-preview h1,
+  .resume-print-preview h2,
+  .resume-print-preview h3 {
+    break-after: avoid;
+  }
+}
+.resumeBuilderRoot [role="button"]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}

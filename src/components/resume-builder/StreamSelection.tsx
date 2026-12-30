@@ -1,4 +1,5 @@
 import { Card } from "@/components/ui/card";
+import { selectionControl } from "./selectionControl";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ResumeData } from "@shared/schema";
@@ -36,7 +37,7 @@ export function StreamSelection({ data, updateData, onNext }: StreamSelectionPro
                 ? 'border-primary ring-2 ring-primary/20 bg-primary/5'
                 : 'hover:border-primary/50'
             }`}
-            onClick={() => handleStreamSelect(stream.id)}
+            {...selectionControl(() => handleStreamSelect(stream.id), data.stream === stream.id)}
             data-testid={`card-stream-${stream.id}`}
             style={{ animationDelay: `${index * 0.05}s` }}
           >

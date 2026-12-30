@@ -1,5 +1,4 @@
 /* Google Fonts – Inter for clean modern typography */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -128,12 +127,7 @@
     --glow-accent: 0 0 30px rgba(236, 72, 153, 0.15);
   }
 
-  * {
-    transition: background-color 0.3s ease, border-color 0.3s ease;
-  }
-
   html {
-    scroll-behavior: smooth;
     scroll-padding-top: var(--navbar-height);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -421,6 +415,140 @@
 }
 
 /* ============================================================
+   Apple-Style Animation Keyframes
+   ============================================================ */
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+  }
+  50% {
+    box-shadow: 0 0 30px 8px rgba(37, 99, 235, 0.2);
+  }
+}
+
+@keyframes arrow-bounce {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes pulse-dot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scale(1.3);
+    opacity: 1;
+  }
+}
+
+@keyframes orb-float {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+  }
+  25% {
+    transform: translate(30px, -20px) scale(1.05);
+  }
+  50% {
+    transform: translate(-20px, 30px) scale(0.95);
+  }
+  75% {
+    transform: translate(-30px, -25px) scale(1.02);
+  }
+}
+
+@keyframes glow-pulse {
+  0%, 100% {
+    opacity: 0.04;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.08;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes hero-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes scroll-bounce {
+  0%, 100% {
+    transform: translateY(0);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translateY(6px);
+    opacity: 1;
+  }
+}
+
+@keyframes wave-move {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes particle-float {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.4;
+  }
+  90% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: translate(var(--drift-x, 100px), var(--drift-y, -200px)) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes slide-down {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: auto;
+    opacity: 1;
+  }
+}
+
+@keyframes blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* ============================================================
    Animation Utility Classes
    ============================================================ */
 
@@ -495,6 +623,50 @@
 
 .stagger-children>*:nth-child(6) {
   animation-delay: 0.3s;
+}
+
+/* ============================================================
+   Apple-Style Animation Utility Classes
+   ============================================================ */
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+.animate-arrow-bounce {
+  animation: arrow-bounce 1.5s ease-in-out infinite;
+}
+
+.animate-pulse-dot {
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+.animate-orb-float {
+  animation: orb-float 15s ease-in-out infinite;
+}
+
+.animate-glow-pulse {
+  animation: glow-pulse 4s ease-in-out infinite;
+}
+
+.animate-hero-float {
+  animation: hero-float 5s ease-in-out infinite;
+}
+
+.animate-scroll-bounce {
+  animation: scroll-bounce 2s ease-in-out infinite;
+}
+
+.animate-wave-move {
+  animation: wave-move 20s linear infinite;
+}
+
+.animate-particle-float {
+  animation: particle-float 10s linear infinite;
+}
+
+.animate-blink {
+  animation: blink 0.8s linear infinite;
 }
 
 /* ============================================================
@@ -683,7 +855,17 @@
   .animate-shimmer,
   .animate-cta-glow,
   .btn-primary-animated,
-  .particle {
+  .particle,
+  .animate-pulse-glow,
+  .animate-arrow-bounce,
+  .animate-pulse-dot,
+  .animate-orb-float,
+  .animate-glow-pulse,
+  .animate-hero-float,
+  .animate-scroll-bounce,
+  .animate-wave-move,
+  .animate-particle-float,
+  .animate-blink {
     animation: none !important;
   }
 

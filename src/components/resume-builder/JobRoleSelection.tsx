@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
+import { selectionControl } from "./selectionControl";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -25,7 +26,7 @@ export function JobRoleSelection({ data, updateData, onNext, onBack }: JobRoleSe
 
   const handleRoleSelect = (role: string) => {
     updateData({ targetJobRole: role });
-    setTimeout(() => onNext(), 300);
+    onNext();
   };
 
   const handleCustomRole = () => {
@@ -80,7 +81,7 @@ export function JobRoleSelection({ data, updateData, onNext, onBack }: JobRoleSe
                 ? 'border-primary ring-2 ring-primary/20 bg-primary/5'
                 : 'hover:border-primary/50'
             }`}
-            onClick={() => handleRoleSelect(role)}
+            {...selectionControl(() => handleRoleSelect(role))}
             data-testid={`card-role-${role.replace(/\s+/g, '-').toLowerCase()}`}
             style={{ animationDelay: `${index * 0.03}s` }}
           >

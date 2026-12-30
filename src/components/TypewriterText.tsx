@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from "react";
-import { motion } from "framer-motion";
 
 interface TypewriterTextProps {
     text: string;
@@ -61,10 +60,8 @@ const TypewriterText = ({
     return (
         <div className={`inline-flex items-center ${className}`}>
             <span>{displayedText}</span>
-            <motion.span
-                className={`inline-block w-[3px] h-[1em] ml-1 ${cursorColor}`}
-                animate={{ opacity: [1, 0] }}
-                transition={{ duration: 0.8, repeat: Infinity, ease: "linear" }}
+            <span
+                className={`inline-block w-[3px] h-[1em] ml-1 ${cursorColor} animate-blink`}
             />
         </div>
     );

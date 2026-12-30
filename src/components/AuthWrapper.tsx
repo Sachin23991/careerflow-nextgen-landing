@@ -1,8 +1,8 @@
 // src/components/AuthWrapper.tsx
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { auth } from '../firebase'; //
-import { useNavigate } from 'react-router-dom';
+import { auth } from '../firebaseAuth';
+import { Navigate, useLocation } from 'react-router-dom';
 
 interface AuthWrapperProps {
   children: (user: User) => React.ReactElement;
@@ -10,27 +10,23 @@ interface AuthWrapperProps {
 
 export const AuthWrapper = ({ children }: AuthWrapperProps) => {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
+  const [loading, setLoading] = useState(Boolean(auth));
+  const { pathname, search } = useLocation();
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (user) {
-        setUser(user);
-      } else {
-        // No user, redirect to login
-        navigate('/login');
-      }
+    if (!auth) return;
+    return onAuthStateChanged(auth, (user) => {
+      setUser(user);
       setLoading(false);
     });
-
-    // Cleanup subscription on unmount
-    return () => unsubscribe();
-  }, [navigate]);
+  }, []);
 
   if (loading) {
-    // You can replace this with a proper loading spinner component
-    return <div>Loading authentication...</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-foreground"></div>
+      </div>
+    );
   }
 
   if (user) {
@@ -39,6 +35,5 @@ export const AuthWrapper = ({ children }: AuthWrapperProps) => {
     return children(user);
   }
 
-  // This should technically be handled by the navigate, but as a fallback
-  return null;
+  return <Navigate to="/login" replace state={{ from: pathname + search }} />;
 };

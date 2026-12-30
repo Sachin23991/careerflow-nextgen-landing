@@ -7,16 +7,15 @@ interface FinalPreviewStepProps {
   data: ResumeData;
   onBack: () => void;
   onEdit: (step: number) => void;
+  onReset: () => void;
 }
 
-export function FinalPreviewStep({ data, onBack, onEdit }: FinalPreviewStepProps) {
-  const handleExport = () => {
-    console.log('Exporting resume as PDF...');
-    alert('PDF export functionality will be implemented in the full version!');
-  };
+export function FinalPreviewStep({ data, onBack, onEdit, onReset }: FinalPreviewStepProps) {
+  const [confirm, setConfirm] = useState(false);
+  const handleExport = () => window.print();
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="resume-final space-y-6 animate-in fade-in duration-500">
       <div className="flex items-center justify-between gap-4">
         <Button
           variant="ghost"
@@ -55,23 +54,23 @@ export function FinalPreviewStep({ data, onBack, onEdit }: FinalPreviewStepProps
       <div className="text-center space-y-2">
         <h2 className="text-3xl font-bold">Your Resume is Ready!</h2>
         <p className="text-muted-foreground">
-          Review your resume and export it as PDF
+          Review your resume, then choose Save as PDF in the print dialog.
         </p>
       </div>
 
-      <div className="max-w-4xl mx-auto bg-muted p-8 rounded-md">
+      <div className="resume-print-preview max-w-4xl mx-auto bg-muted p-8 rounded-md">
         <div className="bg-white dark:bg-card shadow-lg rounded-md overflow-hidden">
           <ResumePreviewNew data={data} />
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto flex justify-center gap-4">
+      <div className="max-w-4xl mx-auto flex flex-wrap justify-center gap-4">
         <Button
           variant="outline"
-          onClick={() => onEdit(0)}
+          onClick={() => setConfirm(true)}
           data-testid="button-start-over"
         >
-          Start Over
+          Clear draft
         </Button>
         <Button
           size="lg"
@@ -83,6 +82,16 @@ export function FinalPreviewStep({ data, onBack, onEdit }: FinalPreviewStepProps
           Download Resume
         </Button>
       </div>
+      {confirm && (
+        <div className="mx-auto max-w-md space-y-3 rounded-lg border bg-card p-4" role="group" aria-label="Confirm clear draft">
+          <p>Clear the resume draft and return to the first step?</p>
+          <div className="flex gap-2">
+            <Button variant="destructive" onClick={onReset}>Clear draft</Button>
+            <Button variant="outline" onClick={() => setConfirm(false)}>Keep editing</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+import { useState } from "react";

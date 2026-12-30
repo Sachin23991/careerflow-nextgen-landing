@@ -1,8 +1,7 @@
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { 
   Lightbulb, 
-  FileText, 
+
   Target, 
   TrendingUp, 
   Users, 

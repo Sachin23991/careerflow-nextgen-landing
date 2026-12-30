@@ -1,46 +1,39 @@
-import { Bell, Settings, User } from 'lucide-react';
-import { useTheme } from '@/lib/theme-context';
+import { useState } from "react";
+import { AudioLines, LogOut } from "lucide-react";
+import { signOut } from "firebase/auth";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { auth } from "../firebaseAuth";
 
 export default function DashboardHeader() {
-  const { currentTheme } = useTheme();
-  const isDarkTheme = currentTheme === 'clean-modern';
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState("");
 
-  // Theme-aware styles
-  const headerBg = isDarkTheme
-    ? 'bg-slate-900/95 border-slate-700'
-    : 'bg-white/95 border-gray-200';
-  const textPrimary = isDarkTheme ? 'text-white' : 'text-gray-900';
-  const textSecondary = isDarkTheme ? 'text-slate-300' : 'text-gray-500';
-  const iconColor = isDarkTheme ? 'text-slate-200' : 'text-gray-700';
-  const hoverBg = isDarkTheme ? 'hover:bg-slate-800' : 'hover:bg-gray-100';
-  const avatarBg = isDarkTheme ? 'bg-sky-500' : 'bg-gray-900';
+  async function logout() {
+    if (working) return;
+    setWorking(true);
+    setError("");
+    try {
+      await signOut(auth);
+    } catch {
+      setError("Could not sign out. Try again.");
+      setWorking(false);
+    }
+  }
 
   return (
-    <header className={`fixed top-0 right-0 left-64 ${headerBg} backdrop-blur-xl border-b z-10`}>
-      <div className="flex items-center justify-between px-8 py-4">
-        <div>
-          <h2 className={`text-2xl font-bold ${textPrimary}`}>Welcome back!</h2>
-          <p className={`text-sm ${textSecondary} mt-1`}>Let's achieve your career goals today</p>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <button className={`relative p-2 rounded-lg ${hoverBg} transition-colors duration-200`}>
-            <Bell size={20} className={iconColor} />
-            <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-          </button>
-
-          <button className={`p-2 rounded-lg ${hoverBg} transition-colors duration-200`}>
-            <Settings size={20} className={iconColor} />
-          </button>
-
-          <button className={`flex items-center gap-3 px-4 py-2 rounded-lg ${hoverBg} transition-colors duration-200`}>
-            <div className={`w-8 h-8 ${avatarBg} rounded-full flex items-center justify-center`}>
-              <User size={16} className="text-white" />
-            </div>
-            <span className={`text-sm font-medium ${textPrimary}`}>Profile</span>
-          </button>
+    <header className="landing-header">
+      <div className="landing-wrap landing-nav">
+        <Link to="/" className="landing-brand"><span className="landing-brand-mark"><AudioLines size={20} aria-hidden="true" /></span>CareerFlow</Link>
+        <div className="landing-nav-actions">
+          <ThemeToggle />
+          <Button type="button" variant="ghost" onClick={logout} disabled={working} className="gap-2 whitespace-nowrap">
+            <LogOut size={16} aria-hidden="true" />{working ? "Signing out…" : "Sign out"}
+          </Button>
         </div>
       </div>
+      {error && <p role="alert" className="landing-wrap pb-3 text-sm">{error}</p>}
     </header>
   );
 }

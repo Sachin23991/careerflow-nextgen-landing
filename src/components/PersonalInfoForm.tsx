@@ -5,9 +5,14 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Upload, User } from "lucide-react";
 import type { ResumeData } from "@shared/schema";
 
+export type PersonalInfo = Pick<ResumeData, "email" | "phone" | "location" | "linkedin" | "github" | "portfolio"> & {
+  name: string;
+  photo?: string;
+};
+
 interface PersonalInfoFormProps {
-  data: ResumeData['personalInfo'];
-  onChange: (data: Partial<ResumeData['personalInfo']>) => void;
+  data: PersonalInfo;
+  onChange: (data: Partial<PersonalInfo>) => void;
 }
 
 export function PersonalInfoForm({ data, onChange }: PersonalInfoFormProps) {

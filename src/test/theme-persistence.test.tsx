@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import * as fc from 'fast-check';
-import React from 'react';
 import { ThemeProvider, useTheme } from '@/lib/theme-context';
 import { themes, ThemeName } from '@/lib/theme-config';
 
@@ -100,7 +99,7 @@ describe('Theme Persistence Property Tests', () => {
     }).not.toThrow();
 
     const currentThemeElement = screen.getByTestId('current-theme');
-    expect(currentThemeElement.textContent).toBe('calm-blue');
+    expect(currentThemeElement.textContent).toBe('apple-light');
   });
 
   it('should load persisted theme on initialization', () => {
@@ -144,9 +143,9 @@ describe('Theme Persistence Property Tests', () => {
       </ThemeProvider>
     );
 
-    // Assert: Should use default theme (calm-blue)
+    // Assert: Should use default theme (apple-light)
     const currentThemeElement = screen.getByTestId('current-theme');
-    expect(currentThemeElement.textContent).toBe('calm-blue');
+    expect(currentThemeElement.textContent).toBe('apple-light');
   });
 
   it('should ignore invalid themes in localStorage', () => {
@@ -169,7 +168,7 @@ describe('Theme Persistence Property Tests', () => {
 
           // Assert: Should fall back to default theme
           const currentThemeElement = screen.getByTestId('current-theme');
-          expect(currentThemeElement.textContent).toBe('calm-blue');
+          expect(currentThemeElement.textContent).toBe('apple-light');
           
           // Clean up for next iteration
           cleanup();

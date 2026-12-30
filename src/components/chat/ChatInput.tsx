@@ -1,337 +1,139 @@
-// src/components/chat/ChatInput.tsx
 import "./chat.css";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { ArrowUp, Mic, MicOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Mic, MicOff, Paperclip, ArrowUp, Sparkles, X } from "lucide-react"; // removed unused Square
 import { cn } from "@/lib/utils";
-import React, { useEffect, useState, useRef, useCallback } from "react"; // import default React for types, removed useMemo
+import { createRecognition, microphoneError, type BrowserSpeechRecognition } from "./browserSpeech";
 
 interface ChatInputProps {
   onSend: (message: string) => void;
   disabled?: boolean;
-  teacherMode?: boolean;
   initialValue?: string;
   isEditing?: boolean;
 }
 
-export const ChatInput = ({
-  onSend,
-  disabled = false,
-  teacherMode = false,
-  initialValue,
-  isEditing = false
-}: ChatInputProps) => {
-  const [message, setMessage] = useState("");
-  const [isRecording, setIsRecording] = useState(false);
-  const [isTranscribing, setIsTranscribing] = useState(false);
-  const [isFocused, setIsFocused] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+export function ChatInput({ onSend, disabled = false, initialValue = "", isEditing = false }: ChatInputProps) {
+  const [message, setMessage] = useState(initialValue);
+  const [recording, setRecording] = useState(false);
+  const [micError, setMicError] = useState("");
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const mic = useRef<BrowserSpeechRecognition | null>(null);
+  const startTimer = useRef<ReturnType<typeof setTimeout>>();
 
-  // Speech Logic Refs
-  const recognitionRef = useRef<any>(null);
-  const recognitionBaseRef = useRef<string>("");
-  // When true, try to restart SpeechRecognition automatically if it ends.
-  const shouldRestartRecognitionRef = useRef<boolean>(false);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
+  useEffect(() => () => {
+    clearTimeout(startTimer.current);
+    const current = mic.current;
+    if (current) {
+      mic.current = null;
+      current.onstart = current.onend = current.onresult = current.onerror = null;
+      current.abort();
+    }
+  }, []);
 
-  // 1. SPEECH RECOGNITION SETUP (Browser Native)
   useEffect(() => {
-    const win: any = window;
-    const SpeechRecognition = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!textarea.current) return;
+    textarea.current.style.height = "auto";
+    textarea.current.style.height = `${Math.min(textarea.current.scrollHeight, 180)}px`;
+  }, [message]);
 
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = "en-US";
-
-      // Properly extract transcript from SpeechRecognitionResult -> SpeechRecognitionAlternative
-      recognition.onresult = (event: any) => {
-        let interim = "";
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const result = event.results[i];
-          const alt = result && result[0] ? result[0] : null;
-          const transcript = alt?.transcript || "";
-          if (result.isFinal) {
-            recognitionBaseRef.current = recognitionBaseRef.current
-              ? recognitionBaseRef.current + " " + transcript
-              : transcript;
-          } else {
-            interim += transcript;
-          }
-        }
-        const display = recognitionBaseRef.current
-          ? recognitionBaseRef.current + (interim ? " " + interim : "")
-          : interim;
-        setMessage(display);
-        autoResize();
-      };
-
-      recognition.onstart = () => setIsRecording(true);
-
-      recognition.onend = () => {
-        // update UI state
-        setIsRecording(false);
-        // If user intends to keep recording, try to restart (works around platform short stops)
-        if (shouldRestartRecognitionRef.current) {
-          // small delay before restarting to avoid tight restart loops
-          setTimeout(() => {
-            try {
-              recognition.start();
-            } catch (err) {
-              // ignore start errors (e.g., if permission revoked)
-            }
-          }, 200);
-        }
-      };
-
-      recognition.onerror = (event: any) => {
-        // If permission denied or service not allowed, do not attempt to restart.
-        const err = event?.error;
-        if (err === "not-allowed" || err === "service-not-allowed") {
-          shouldRestartRecognitionRef.current = false;
-        }
-        // reflect in UI; onend will run and respect shouldRestart flag
-        setIsRecording(false);
-      };
-
-      // Note: we intentionally do not auto-restart here to avoid loops; toggleRecording handles restarts.
-
-      recognitionRef.current = recognition;
-    }
-
-    return () => stopRecording();
-  }, []);
-
-  const autoResize = () => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 200)}px`;
-    }
-  };
-
-  const handleTextareaChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setMessage(e.target.value);
-    autoResize();
-  };
-
-  const handleSend = () => {
-    const text = message.trim();
-    if (!text || disabled || isTranscribing) return;
-    onSend(text);
-    setMessage("");
-    if (textareaRef.current) textareaRef.current.style.height = "auto";
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
-  };
-
-  const stopRecording = useCallback(() => {
-    // If user explicitly stops, prevent auto-restart
-    shouldRestartRecognitionRef.current = false;
-    if (recognitionRef.current) try { recognitionRef.current.stop(); } catch {}
-    if (recorderRef.current) try { recorderRef.current.stop(); } catch {}
-    setIsRecording(false);
-  }, []);
-
-  const toggleRecording = async () => {
-    if (isRecording) {
-      stopRecording();
+  function toggleDictation() {
+    if (mic.current) {
+      mic.current.stop();
       return;
     }
-
-    // Try SpeechRecognition first
-    if (recognitionRef.current) {
-      // Indicate the user started recording and we should attempt to restart if the API stops briefly
-      shouldRestartRecognitionRef.current = true;
-      recognitionBaseRef.current = message.trim();
-      try {
-        recognitionRef.current.start();
-        setIsRecording(true);
-      } catch (e) {
-        // If start fails, ensure we don't keep shouldRestart set
-        shouldRestartRecognitionRef.current = false;
-        console.error("Speech start failed", e);
-      }
+    const current = createRecognition();
+    if (!current || !window.isSecureContext) {
+      setMicError(window.isSecureContext ? microphoneError() : "Use HTTPS or localhost for microphone access.");
       return;
     }
-
-    // Fallback: MediaRecorder
-    if (!navigator.mediaDevices?.getUserMedia) {
-      alert("Microphone not supported.");
-      return;
-    }
-
+    mic.current = current;
+    setMicError("");
+    const prefix = message.trim();
+    current.onstart = () => clearTimeout(startTimer.current);
+    current.onresult = ({ results }) => {
+      if (mic.current !== current) return;
+      const words = Array.from(results, (result) => result[0].transcript.trim()).join(" ");
+      setMessage([prefix, words].filter(Boolean).join(" "));
+    };
+    current.onerror = ({ error }) => {
+      if (mic.current === current && error !== "aborted" && error !== "no-speech") setMicError(microphoneError(error));
+    };
+    current.onend = () => {
+      if (mic.current !== current) return;
+      clearTimeout(startTimer.current);
+      mic.current = null;
+      setRecording(false);
+    };
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      recorderRef.current = recorder;
-      chunksRef.current = [];
-      recorder.ondataavailable = (e) => chunksRef.current.push(e.data);
-      recorder.onstop = async () => {
-        setIsTranscribing(true);
-        setTimeout(() => setIsTranscribing(false), 1000);
-      };
-      recorder.start();
-      setIsRecording(true);
-    } catch (e) {
-      console.error(e);
-      alert("Mic access denied.");
+      startTimer.current = setTimeout(() => {
+        if (mic.current !== current) return;
+        mic.current = null;
+        current.abort();
+        setRecording(false);
+        setMicError("The browser microphone did not start. Try dictation again or type your message.");
+      }, 12_000);
+      current.start();
+      setRecording(true);
+    } catch {
+      clearTimeout(startTimer.current);
+      mic.current = null;
+      setMicError(microphoneError());
     }
-  };
+  }
 
-  const clearMessage = () => {
+  function send() {
+    if (!message.trim() || disabled || mic.current) return;
+    onSend(message.trim());
     setMessage("");
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-      textareaRef.current.focus();
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      send();
     }
-  };
+  }
 
-  useEffect(() => {
-    if (initialValue !== undefined) {
-      setMessage(initialValue);
-      setTimeout(() => {
-        autoResize();
-        textareaRef.current?.focus();
-      }, 50);
-    }
-  }, [initialValue]);
-
-  const hasContent = message.trim().length > 0;
-
-  // --- RENDER: PREMIUM FLOATING INPUT ---
   return (
-    <div className="w-full max-w-4xl mx-auto px-4">
-      {/* Edit Mode Indicator */}
-      {isEditing && (
-        <div className="flex items-center gap-2 mb-2 px-4 py-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl text-sm text-amber-700 dark:text-amber-400">
-          <Sparkles className="w-4 h-4" />
-          <span>Editing your message</span>
-          <button onClick={clearMessage} className="ml-auto hover:text-amber-900 dark:hover:text-amber-200">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      {/* Main Input Container */}
-      <div 
-        className={cn(
-          "relative flex items-end gap-2 p-3 rounded-2xl transition-all duration-300",
-          "bg-white dark:bg-card border-2", 
-          isFocused 
-            ? "border-primary shadow-[0_0_30px_-5px_hsl(var(--primary)/0.3)]" 
-            : "border-border shadow-lg shadow-black/5 hover:border-primary/50",
-          isRecording && "border-destructive/50 shadow-[0_0_30px_-5px_hsl(var(--destructive)/0.3)]"
-        )}
-      >
-        {/* Attachment Button */}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-10 w-10 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary flex-shrink-0 transition-colors"
-          disabled={disabled}
-        >
-          <Paperclip className="w-5 h-5" />
-        </Button>
-
-        {/* Text Area */}
+    <div>
+      {isEditing && <p className="mb-2 text-sm text-muted-foreground">Edit and send your message again</p>}
+      <div className={cn(
+        "flex items-end gap-1 rounded-2xl border-2 bg-card p-2 shadow-sm transition-colors focus-within:border-primary",
+        recording && "border-destructive/50",
+      )}>
         <Textarea
-          ref={textareaRef}
+          ref={textarea}
+          aria-label="Message Sancara"
           value={message}
-          onChange={handleTextareaChange}
-          onKeyDown={handleKeyDown}
-          onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
-          placeholder={
-            isRecording 
-              ? "Listening..." 
-              : teacherMode 
-                ? "Speak or type your question..." 
-                : "Ask me anything about your career..."
-          }
-          disabled={disabled || isTranscribing}
-          className={cn(
-            "flex-1 min-h-[44px] max-h-[200px] py-3 px-2 resize-none",
-            "bg-transparent border-0 shadow-none focus-visible:ring-0",
-            "text-base text-foreground placeholder:text-muted-foreground/70",
-            "scrollbar-thin scrollbar-thumb-border dark:scrollbar-thumb-muted"
-          )}
+          onChange={(event) => setMessage(event.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder={recording ? "Listening…" : "Ask about your career…"}
+          disabled={disabled}
+          readOnly={recording}
+          autoFocus={isEditing}
           rows={1}
+          className="min-h-[42px] min-w-0 flex-1 resize-none border-0 bg-transparent text-base shadow-none focus-visible:ring-0"
         />
-
-        {/* Clear Button (when has content) */}
-        {hasContent && !isRecording && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={clearMessage}
-            className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary flex-shrink-0"
-          >
-            <X className="w-4 h-4" />
+        {message && !recording && (
+          <Button type="button" variant="ghost" size="icon" aria-label="Clear message" onClick={() => {
+            setMessage("");
+            textarea.current?.focus();
+          }}>
+            <X className="h-4 w-4" />
           </Button>
         )}
-
-        {/* Voice Button */}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={toggleRecording}
-          disabled={disabled || isTranscribing}
-          className={cn(
-            "h-10 w-10 rounded-xl flex-shrink-0 transition-all duration-200",
-            isRecording 
-              ? "bg-destructive/10 text-destructive hover:bg-destructive/20 animate-pulse" 
-              : "text-muted-foreground hover:text-primary hover:bg-primary/10"
-          )}
-        >
-          {isRecording ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+        <Button type="button" variant="ghost" size="icon" onClick={toggleDictation} disabled={disabled} aria-label={recording ? "Stop dictation" : "Dictate message"} aria-pressed={recording}>
+          {recording ? <MicOff className="h-5 w-5 text-destructive" /> : <Mic className="h-5 w-5" />}
         </Button>
-
-        {/* Send Button */}
-        <Button
-          type="button"
-          onClick={handleSend}
-          disabled={!hasContent || disabled || isTranscribing}
-          className={cn(
-            "h-10 rounded-xl flex-shrink-0 transition-all duration-300",
-            hasContent 
-              ? "w-10 bg-gradient-to-br from-primary to-violet-600 text-primary-foreground shadow-lg hover:shadow-primary/25 hover:scale-105" 
-              : "w-10 bg-secondary text-muted-foreground"
-          )}
-        >
-          <ArrowUp className="w-5 h-5" />
+        <Button type="button" size="icon" onClick={send} disabled={!message.trim() || disabled || recording} aria-label="Send message">
+          <ArrowUp className="h-5 w-5" />
         </Button>
       </div>
-
-      {/* Recording Indicator */}
-      {isRecording && (
-        <div className="flex items-center justify-center gap-2 mt-3 text-sm text-red-500">
-          <span className="flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-2 w-2 rounded-full bg-red-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500" />
-          </span>
-          Recording... Click mic to stop
-        </div>
-      )}
-
-      {/* Transcribing Indicator */}
-      {isTranscribing && (
-        <div className="flex items-center justify-center gap-2 mt-3 text-sm text-violet-500">
-          <Sparkles className="w-4 h-4 animate-spin" />
-          Transcribing...
-        </div>
-      )}
+      {recording && <p role="status" className="mt-2 text-sm text-muted-foreground">Listening for dictation</p>}
+      {micError && <p role="alert" className="mt-2 text-sm text-destructive">{micError}</p>}
     </div>
   );
-};
+}
 
 export default ChatInput;

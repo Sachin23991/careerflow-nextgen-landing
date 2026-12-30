@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { ThemeName, ThemeConfig, themes, defaultTheme } from './theme-config';
 
 interface ThemeContextType {
@@ -6,6 +6,7 @@ interface ThemeContextType {
   themeConfig: ThemeConfig;
   setTheme: (theme: ThemeName) => void;
   isTransitioning: boolean;
+  isDark: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -23,13 +24,20 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
 }) => {
   const [currentTheme, setCurrentTheme] = useState<ThemeName>(propDefaultTheme);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const transition = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(transition.current), []);
 
   // Load theme from localStorage on mount
   useEffect(() => {
     try {
       const stored = localStorage.getItem(storageKey);
-      if (stored && stored in themes) {
-        setCurrentTheme(stored as ThemeName);
+      const previousTheme: Record<string, ThemeName> = {
+        'calm-blue': 'apple-light', 'teal-focus': 'apple-green',
+        'deep-navy': 'apple-dark', 'clean-modern': 'apple-dark', 'warm-sand': 'apple-orange',
+      };
+      if (stored) {
+        const resolved = Object.prototype.hasOwnProperty.call(themes, stored) ? stored as ThemeName : previousTheme[stored];
+        if (resolved && Object.prototype.hasOwnProperty.call(themes, resolved)) setCurrentTheme(resolved);
       }
     } catch (error) {
       console.warn('Failed to load theme from localStorage:', error);
@@ -54,7 +62,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
     root.style.setProperty('--border', theme.colors.border);
 
     // Set muted-foreground based on theme brightness
-    const isDarkTheme = currentTheme === 'clean-modern';
+    const isDarkTheme = theme.isDark;
     root.style.setProperty('--muted-foreground', isDarkTheme ? '#CBD5E1' : '#64748B');
     root.style.setProperty('--card', isDarkTheme ? '#1E293B' : '#FFFFFF');
     root.style.setProperty('--card-foreground', isDarkTheme ? '#F8FAFC' : '#0F172A');
@@ -78,8 +86,11 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
     document.body.style.color = theme.colors.foreground;
 
     // Add theme class to body for CSS targeting
-    document.body.className = document.body.className.replace(/theme-\\w+/g, '');
-    document.body.classList.add(`theme-${currentTheme}`);
+    const themeClass = `theme-${currentTheme}`;
+    for (const name of Array.from(document.body.classList)) {
+      if (name.startsWith('theme-') && name !== themeClass) document.body.classList.remove(name);
+    }
+    document.body.classList.add(themeClass);
 
     // Add/remove dark class for Tailwind dark: variants
     if (isDarkTheme) {
@@ -105,16 +116,16 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
     }
 
     // End transition after CSS has time to update
-    setTimeout(() => {
-      setIsTransitioning(false);
-    }, 300);
+    clearTimeout(transition.current);
+    transition.current = setTimeout(() => setIsTransitioning(false), 300);
   };
 
   const value: ThemeContextType = {
     currentTheme,
     themeConfig: themes[currentTheme],
     setTheme,
-    isTransitioning
+    isTransitioning,
+    isDark: themes[currentTheme].isDark
   };
 
   return (

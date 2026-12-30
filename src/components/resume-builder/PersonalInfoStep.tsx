@@ -13,18 +13,47 @@ interface PersonalInfoStepProps {
 }
 
 export function PersonalInfoStep({ data, updateData, onNext, onBack }: PersonalInfoStepProps) {
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        updateData({ profilePicture: reader.result as string });
-      };
-      reader.readAsDataURL(file);
-    }
-  };
+  const fileInput = useRef<HTMLInputElement>(null);
+  const upload = useRef(0);
+  const [photoStatus, setPhotoStatus] = useState<"ready" | "loading" | "error">("ready");
 
-  const canProceed = data.firstName && data.lastName && data.email && data.phone && data.location;
+  useEffect(() => () => { upload.current++; }, []);
+
+  async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    const current = ++upload.current;
+    if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) {
+      setPhotoStatus("error");
+      return;
+    }
+    setPhotoStatus("loading");
+    try {
+      const image = await createImageBitmap(file);
+      try {
+        if (upload.current !== current) return;
+        const scale = Math.min(1, 480 / Math.max(image.width, image.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) throw Error("Could not resize the photo.");
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        updateData({ profilePicture: canvas.toDataURL("image/jpeg", 0.84) });
+        setPhotoStatus("ready");
+      } finally {
+        image.close();
+      }
+    } catch {
+      if (upload.current === current) setPhotoStatus("error");
+    }
+  }
+
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim());
+  const canProceed = Boolean(data.firstName.trim() && data.lastName.trim() && validEmail && data.phone.trim() && data.location.trim());
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
@@ -56,24 +85,28 @@ export function PersonalInfoStep({ data, updateData, onNext, onBack }: PersonalI
           </Avatar>
           
           <div>
-            <Label htmlFor="photo-upload" className="cursor-pointer">
-              <Button variant="outline" size="sm" asChild data-testid="button-upload-photo">
-                <span className="gap-2">
-                  <Upload className="h-4 w-4" />
-                  Upload Photo
-                </span>
-              </Button>
-            </Label>
+            <Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()} disabled={photoStatus === "loading"} data-testid="button-upload-photo" className="gap-2">
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              {photoStatus === "loading" ? "Preparing photo…" : "Upload photo"}
+            </Button>
+            {data.profilePicture && (
+              <Button type="button" variant="ghost" size="sm" disabled={photoStatus === "loading"} onClick={() => {
+                updateData({ profilePicture: "" });
+                setPhotoStatus("ready");
+              }}>Remove</Button>
+            )}
             <input
+              ref={fileInput}
               id="photo-upload"
               type="file"
               accept="image/*"
               className="hidden"
-              onChange={handleFileChange}
+              onChange={(event) => void handleFileChange(event)}
             />
             <p className="text-xs text-muted-foreground mt-1">
-              Optional, recommended for modern templates
+              Optional. Choose an image up to 8 MB.
             </p>
+            {photoStatus === "error" && <p role="alert" className="text-xs text-destructive">This photo could not be used. Try a JPG or PNG under 8 MB.</p>}
           </div>
         </div>
 
@@ -106,10 +139,12 @@ export function PersonalInfoStep({ data, updateData, onNext, onBack }: PersonalI
               id="email"
               type="email"
               value={data.email}
+              aria-invalid={Boolean(data.email) && !validEmail}
               onChange={(e) => updateData({ email: e.target.value })}
               placeholder="john@example.com"
               data-testid="input-email"
             />
+            {data.email && !validEmail && <p className="text-xs text-muted-foreground">Use an address like name@example.com.</p>}
           </div>
 
           <div className="space-y-2">
@@ -173,7 +208,7 @@ export function PersonalInfoStep({ data, updateData, onNext, onBack }: PersonalI
           <Button
             size="lg"
             onClick={onNext}
-            disabled={!canProceed}
+            disabled={!canProceed || photoStatus === "loading"}
             data-testid="button-next"
           >
             Continue to Summary
@@ -183,3 +218,4 @@ export function PersonalInfoStep({ data, updateData, onNext, onBack }: PersonalI
     </div>
   );
 }
+import { useEffect, useRef, useState } from "react";

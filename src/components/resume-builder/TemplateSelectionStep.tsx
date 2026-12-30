@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
+import { selectionControl } from "./selectionControl";
 import { Button } from "@/components/ui/button";
 import { Check, ArrowLeft } from "lucide-react";
 import type { ResumeData, ResumeTemplate } from "@shared/schema";
@@ -58,7 +59,7 @@ export function TemplateSelectionStep({ data, updateData, onNext, onBack }: Temp
                   ? 'border-primary ring-2 ring-primary/20 bg-primary/5'
                   : 'hover:border-primary/50'
               }`}
-              onClick={() => updateData({ templateId: template.id })}
+              {...selectionControl(() => updateData({ templateId: template.id }), data.templateId === template.id)}
               data-testid={`card-template-${template.id}`}
             >
               <div className="space-y-2">

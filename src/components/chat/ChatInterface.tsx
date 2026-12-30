@@ -1,545 +1,235 @@
-// src/components/chat/ChatInterface.tsx (Updated)
-
-import { useState, useRef, useEffect } from 'react';
-import { cn } from "@/lib/utils";
-import { useTeacherSession } from "@/components/chat/useTeacherSession"; // new hook
-import { ChatMessage } from "@/components/chat/ChatMessage";
-import { ChatInput } from "@/components/chat/ChatInput";
-import { SuggestedPrompts } from "@/components/chat/SuggestedPrompts";
-import { TypingIndicator } from "@/components/chat/TypingIndicator";
-import styles from "../../pages/CareerAssistant.module.css";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AudioLines, ChevronDown, Mic, Square } from "lucide-react";
+import { ChatInput } from "./ChatInput";
+import { ChatMessage } from "./ChatMessage";
+import { useTeacherSession } from "./useTeacherSession";
+import { Button } from "@/components/ui/button";
 import { streamBotResponse } from "../../services/counselorService";
+import type { Message } from "../../types/chat";
 
-// --- Firebase & Auth Imports ---
-import { User } from 'firebase/auth';
-import { db } from '../../firebase';
-import {
-  collection,
-  query,
-  orderBy,
-  onSnapshot,
-  addDoc,
-  setDoc,
-  doc,
-  serverTimestamp,
-  Timestamp,
-} from 'firebase/firestore';
+const voicePrompt = "Answer in natural spoken language with short sentences. Respond directly and ask at most one follow-up.";
+const voiceStatus = {
+  idle: "",
+  starting: "Starting microphone",
+  listening: "Listening",
+  finishing: "Finishing your transcript",
+  thinking: "Preparing a reply",
+  speaking: "Sancara is speaking",
+  paused: "Microphone paused",
+};
 
-interface Message {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  timestamp: Date;
-}
-
-const initialMessages: Message[] = [
-  {
-    id: "1",
-    role: "assistant",
-    content:
-      "Hello! I'm your Career Assistant, powered by AI. I can help you with career planning, resume advice, job search strategies, interview preparation, and much more. How can I assist you today?",
-    timestamp: new Date(),
-  },
+const prompts = [
+  "Practice an interview with me",
+  "Help me improve a resume bullet",
+  "How can I plan a career change?",
 ];
 
-// --- Interface for new props ---
+const makeId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(16).padStart(8, "0")).join("");
+
 interface ChatInterfaceProps {
-  user: User;
+  owner: string | null;
   sessionId: string | null;
-  onNewSessionStarted: (id: string | null) => void;
-  // Props passed down from parent
-  animationEnabled: boolean;
-  speedSetting: 'fast' | 'normal' | 'slow';
+  onEngage: () => void;
+  onNewSessionStarted: (id: string) => void;
+  onMessagesChange: (messages: Message[]) => void;
 }
 
-export const ChatInterface = ({ 
-  user, 
-  sessionId, 
-  onNewSessionStarted,
-  animationEnabled, // Use prop
-  speedSetting,     // Use prop
-}: ChatInterfaceProps) => {
+export function ChatInterface({ owner, sessionId, onEngage, onNewSessionStarted, onMessagesChange }: ChatInterfaceProps) {
+  const [saved, setSaved] = useState<Message[]>([]);
+  const [local, setLocal] = useState<Message[]>([]);
+  const [draft, setDraft] = useState<Message | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [chatError, setChatError] = useState("");
+  const [historyError, setHistoryError] = useState("");
+  const [editing, setEditing] = useState<Message | null>(null);
+  const [failure, setFailure] = useState<Message | null>(null);
+  const [following, setFollowing] = useState(true);
+  const viewport = useRef<HTMLDivElement>(null);
+  const conversation = useRef(sessionId);
+  const request = useRef<AbortController | null>(null);
+  const voice = useTeacherSession();
+  const voiceActive = voice.phase !== "idle";
+  const mounted = useRef(false);
 
-  // ...existing state...
-  const [messages, setMessages] = useState<Message[]>(initialMessages);
-  const [isTyping, setIsTyping] = useState(false);
-
-  // New: editing state for user-message edit flow
-  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
-  const [editingInitialText, setEditingInitialText] = useState<string>("");
-
-  // teacher mode UI flags are now derived from hook
-  const [teacherMode, setTeacherMode] = useState<boolean>(false);
-
-  // use the new hook - pass the expected argument (array of user ids)
-  const teacher = useTeacherSession([user.uid]);
-
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  // Initial teacher prompt (spoken starter) used when teacherMode starts
-  const initialTeacherPrompt = `Hello, how can I help you today?`;
-
-  // Hidden system prompt: strict spoken interaction rules.
-  // This is not shown to the user / not stored in Firestore; it's only passed to the LLM as context
-  // so the assistant responds in a voice-optimized, teacher-student spoken style.
-  const teacherSystemPrompt = `You are a voice-based teaching assistant. This session operates entirely through spoken interaction.
-
-Speaking Session Rules:
-1. Start the session by speaking: "Hello, how can I help you today?"
-2. All responses must be optimized for speech output: short, clear sentences; natural spoken language; no long paragraphs; avoid bullets.
-3. Maintain a friendly teacher–student tone: ask clarifying questions, explain step-by-step, encourage verbal responses.
-4. Wait for the user's next spoken input before continuing.
-5. Do not output text meant only for reading; produce speech-suitable content only.
-6. Keep the conversation continuous and context-aware until the user ends the session.
-7. If the user switches to text, continue responding in speaking style unless they request otherwise.`;
- 
-  // ---------- Text-to-Speech helpers (teacher mode) ----------
-  const stopSpeaking = () => {
-    try {
-      if (typeof window !== "undefined" && (window as any).speechSynthesis) {
-        (window as any).speechSynthesis.cancel();
-      }
-    } catch (e) {
-      console.warn("stopSpeaking failed", e);
-    }
-  };
-  
-  const speakText = async (text: string) => {
-    if (!text || typeof window === "undefined") return;
-    stopSpeaking();
-    try {
-      const synth = (window as any).speechSynthesis;
-      // Chunk into short sentences to keep speech natural and avoid long monologues.
-      const sentences = String(text)
-        .replace(/\n+/g, " ")
-        .match(/[^.!?]+[.!?]?/g)?.map(s => s.trim()) || [text];
-
-      for (const s of sentences) {
-        if (!s) continue;
-        const u = new SpeechSynthesisUtterance(s);
-        // optionally set voice/lang here, fallback to defaults
-        u.lang = "en-US";
-        synth.speak(u);
-        // wait for this utterance to finish before continuing
-        await new Promise<void>((res) => {
-          u.onend = () => res();
-          u.onerror = () => res();
-        });
-        // short pause between sentences
-        await new Promise((r) => setTimeout(r, 120));
-      }
-    } catch (e) {
-      console.warn("speakText failed", e);
-    }
-  };
-  // ------------------------------------------------------------
-
-  // Start a teacher mode session: create session if needed, add initial assistant greeting, speak it, then start listening
-  const startTeacherSession = async () => {
-    let activeSessionId = sessionId;
-    try {
-      // stop any prior activity managed by hook
-      teacher.end();
-
-      // create session if none
-      if (!activeSessionId) {
-        const sessionRef = doc(collection(db, 'users', user.uid, 'sessions'));
-        await setDoc(sessionRef, {
-          title: "Teacher session",
-          createdAt: serverTimestamp(),
-        });
-        activeSessionId = sessionRef.id;
-        onNewSessionStarted(activeSessionId);
-      }
-
-      // add initial assistant (teacher) message to firestore
-      const messagesRef = collection(db, 'users', user.uid, 'sessions', activeSessionId, 'messages');
-      await addDoc(messagesRef, {
-        role: 'assistant',
-        content: initialTeacherPrompt,
-        timestamp: serverTimestamp(),
-      });
-
-      // reflect locally immediately
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant",
-        content: initialTeacherPrompt,
-        timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, assistantMessage]);
-      setTeacherMode(true);
-
-      // Start the speaking + recognition flow in the hook; onTranscript forwards to handleSendMessage
-      // Note: handleSendMessage already handles streaming + saving. We pass it as callback for recognized user speech.
-      teacher.start(initialTeacherPrompt, handleSendMessage);
-    } catch (err) {
-      console.error("Failed to start teacher session:", err);
-    }
-  };
-
-  // End teacher mode: stop speech and recognition, hide overlay
-  const endTeacherSession = () => {
-    teacher.end();
-    setTeacherMode(false);
-  };
-
-  // --- All state and effects for animation, speed, and theme are REMOVED ---
-  // --- They are now managed by the parent CareerAssistant.tsx ---
-
-  // Calculate wordDelayMs from prop
-  const wordDelayMs = speedSetting === "fast" ? 20 : speedSetting === "normal" ? 30 : 50;
-  
-  // --- (Keep your helper functions: scrollToBottom, stripAsterisks) ---
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-  const stripAsterisks = (text: string) => {
-    if (!text) return text;
-    return text.replace(/\*\*/g, "");
-  };
-  
-  // --- (Keep the 'load messages' effect) ---
   useEffect(() => {
-    if (!sessionId) {
-      setMessages(initialMessages);
-      return;
-    }
-    const messagesRef = collection(db, 'users', user.uid, 'sessions', sessionId, 'messages');
-    const q = query(messagesRef, orderBy('timestamp', 'asc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const loadedMessages = snapshot.docs.map(doc => {
-        const data = doc.data();
-        // Safely handle missing/null timestamps (serverTimestamp may be pending)
-        const ts = data.timestamp as Timestamp | null | undefined;
-        return {
-          id: doc.id,
-          role: data.role,
-          content: data.content,
-          timestamp: ts ? ts.toDate() : new Date(), 
-        };
-      });
-      
-      // --- THIS IS THE FIX ---
-      // Original code: setMessages(loadedMessages.length > 0 ? loadedMessages : initialMessages);
-      // Corrected code:
-      // If a session is selected (sessionId is not null), we show its messages,
-      // even if it's an empty array. This is the correct state.
-      setMessages(loadedMessages); 
-
-    });
-    return () => unsubscribe(); 
-  }, [sessionId, user.uid]); 
-
-  // --- (Keep the 'scroll' effect) ---
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages, isTyping]);
-
-  // Cancel speech/recognition on unmount
-  useEffect(() => {
+    mounted.current = true;
     return () => {
-      stopSpeaking();
+      mounted.current = false;
+      const current = request.current;
+      request.current = null;
+      current?.abort();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Edit handler invoked by ChatMessage when Edit is clicked
-  const handleEditMessage = (msg: Message) => {
-    setEditingMessageId(msg.id);
-    setEditingInitialText(msg.content || "");
-    // scroll + focus handled by ChatInput effect when initialValue changes
-    scrollToBottom();
-  };
-
-  // Update handleSendMessage to clear edit state after sending (always)
-  const handleSendMessage = async (content: string) => {
-    // stop any currently speaking before handling new user input
-    stopSpeaking();
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      role: "user",
-      content,
-      timestamp: new Date(),
+  useEffect(() => {
+    if (!owner || !sessionId) return;
+    let closed = false;
+    let unsubscribe: (() => void) | undefined;
+    const historyFailed = () => { if (!closed) setHistoryError("Saved history is unavailable for this conversation."); };
+    void import("./chatCloud").then((cloud) => {
+      if (!closed) unsubscribe = cloud.watchMessages(owner, sessionId, setSaved, historyFailed);
+    }).catch(historyFailed);
+    return () => {
+      closed = true;
+      unsubscribe?.();
     };
-    
-    // --- Local state update ---
-    // If we are on a new chat (initialMessages), replace them with the user message.
-    // Otherwise, add to the existing messages.
-    setMessages((prev) => 
-      prev.length === 1 && prev[0].id === "1"
-        ? [userMessage] 
-        : [...prev, userMessage]
-    );
-    setIsTyping(true);
-    let activeSessionId = sessionId;
+  }, [owner, sessionId]);
 
+  const messages = useMemo(() => {
+    const savedIds = new Set(saved.map(({ id }) => id));
+    return [...saved, ...local.filter(({ id }) => !savedIds.has(id))];
+  }, [local, saved]);
+
+  useEffect(() => onMessagesChange(draft ? [...messages, draft] : messages), [draft, messages, onMessagesChange]);
+
+  useLayoutEffect(() => {
+    if (following && viewport.current) viewport.current.scrollTop = viewport.current.scrollHeight;
+  }, [draft, busy, messages, following]);
+
+  function setScrollPosition() {
+    const panel = viewport.current;
+    if (panel) setFollowing(panel.scrollHeight - panel.scrollTop - panel.clientHeight < 100);
+  }
+
+  async function sendMessage(inputText: string, options?: { signal: AbortSignal; onReply: (chunk: string) => void }, retry?: Message) {
+    const text = inputText.trim();
+    if (!text || options?.signal.aborted || (request.current && !request.current.signal.aborted)) return;
+    onEngage();
+
+    const controller = new AbortController();
+    request.current = controller;
+    const cancel = () => controller.abort();
+    options?.signal.addEventListener("abort", cancel, { once: true });
+    const active = () => request.current === controller && !controller.signal.aborted;
+
+    setBusy(true);
+    setDraft(null);
+    setChatError("");
+    setFailure(null);
+    setEditing(null);
+    setFollowing(true);
+
+    const first = !conversation.current;
+    const id = conversation.current ?? makeId();
+    conversation.current = id;
+
+    const input: Message = retry ?? { id: makeId(), role: "user", content: text, timestamp: new Date() };
+    const reply: Message = { id: makeId(), role: "assistant", content: "", timestamp: new Date(input.timestamp.getTime() + 1) };
+    if (!retry) setLocal((previous) => [...previous, input]);
+    if (first) onNewSessionStarted(id);
+
+    const saveFailed = () => {
+      if (mounted.current) setHistoryError("Messages could not be saved to your account. You can still export them.");
+    };
+    const persisted = owner ? import("./chatCloud").then((cloud) => cloud.storeQuestion(owner, id, input, first).then(() => cloud)) : null;
+    void persisted?.catch(saveFailed);
+
+    let answer = "";
+    let paint: ReturnType<typeof setTimeout> | undefined;
+    let failed = false;
     try {
-      if (activeSessionId === null) {
-        const sessionRef = doc(collection(db, 'users', user.uid, 'sessions'));
-        await setDoc(sessionRef, {
-          title: content.substring(0, 40) + (content.length > 40 ? '...' : ''),
-          createdAt: serverTimestamp(),
-        });
-        activeSessionId = sessionRef.id; 
-        onNewSessionStarted(activeSessionId); 
-      }
-
-      const messagesRef = collection(db, 'users', user.uid, 'sessions', activeSessionId, 'messages');
-      // Save the user message to Firestore
-      await addDoc(messagesRef, {
-        role: 'user',
-        content: content,
-        timestamp: serverTimestamp(),
-      });
-
-      const assistantMessageId = (Date.now() + 1).toString();
-      let fullBotContent = ''; 
-      let isFirstChunk = true;
-
-      const onChunkReceived = (rawChunk: string) => {
-        const chunk = stripAsterisks(rawChunk);
-        fullBotContent += chunk; 
-
-        if (isFirstChunk) {
-          const assistantMessage: Message = {
-            id: assistantMessageId,
-            role: "assistant",
-            content: chunk,
-            timestamp: new Date(),
-          };
-          // Add the new assistant message shell to local state
-          setMessages((prev) => [...prev, assistantMessage]);
-          isFirstChunk = false;
-        } else {
-          // Update the streaming assistant message in local state
-          setMessages((prev) =>
-            prev.map((msg) =>
-              msg.id === assistantMessageId
-                ? { ...msg, content: msg.content + chunk }
-                : msg
-            )
-          );
-        }
-      };
-
-      const onError = (error: Error) => {
-        console.error("Streaming error:", error);
-        const errorMessage: Message = {
-          id: (Date.now() + 2).toString(),
-          role: "assistant",
-          content: `Sorry, I ran into a problem: ${error.message}. Please try again.`,
-          timestamp: new Date(),
-        };
-        setMessages((prev) => [...prev, errorMessage]);
-        setIsTyping(false);
-        // resume listening if teacher mode
-        if (teacherMode) {
-          // supply an empty string (teacher.start expects a string) instead of undefined
-          setTimeout(() => teacher.start('', handleSendMessage), 300);
-        }
-      };
-
-      const onStreamEnd = async () => {
-        setIsTyping(false);
-        if (activeSessionId && fullBotContent) {
-          try {
-            // Save the full assistant message to Firestore
-            const messagesRef = collection(db, 'users', user.uid, 'sessions', activeSessionId, 'messages');
-            await addDoc(messagesRef, {
-              role: 'assistant',
-              content: fullBotContent,
-              timestamp: serverTimestamp(),
-            });
-          } catch (saveError) {
-            console.error("Failed to save assistant message:", saveError);
-          }
-          // Teacher mode: speak reply, then resume listening
-          if (teacherMode) {
-            await speakText(fullBotContent);
-            // After speaking, start listening again for user's next utterance
-            if (teacherMode) {
-              // supply an empty string (teacher.start expects a string) instead of undefined
-              setTimeout(() => teacher.start('', handleSendMessage), 250);
-            }
-          }
-        }
-      };
-
-      // If teacherMode is active, prepend the hidden teacherSystemPrompt so the assistant replies in voice/teacher style.
-      const streamInput = teacherMode
-        ? `${teacherSystemPrompt}\n\nStudent: ${content}`
-        : content;
-
-      // Start the bot response stream using the streamInput (teacherSystemPrompt is NOT saved/displayed)
-      await streamBotResponse(streamInput, activeSessionId, onChunkReceived, onError, onStreamEnd);
-
+      const prompt = options ? `${voicePrompt}\n\n${text}` : text;
+      await streamBotResponse(prompt, id, (chunk: string) => {
+        if (!active()) return;
+        answer += chunk;
+        options?.onReply(chunk);
+        paint ??= setTimeout(() => {
+          paint = undefined;
+          if (active()) setDraft({ ...reply, content: answer });
+        }, 55);
+      }, { signal: controller.signal });
     } catch (error) {
-      console.error("Failed to send message or create session:", error);
-      const setupErrorMessage: Message = {
-        id: (Date.now() + 3).toString(),
-        role: "assistant",
-        content: "Sorry, I couldn't connect or save your message.",
-        timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, setupErrorMessage]);
-      setIsTyping(false);
-      if (teacherMode) {
-        // replace non-existent startRecognition with start and supply empty string
-        setTimeout(() => teacher.start('', handleSendMessage), 300);
+      if (active()) {
+        failed = true;
+        setChatError(answer.trim() ? "The reply stopped early. You can retry." : "Sancara could not reply. Try again.");
+        setFailure(input);
+        if (options) throw error;
       }
     } finally {
-      // Clear editing state after attempting to send (successful or error)
-      setEditingMessageId(null);
-      setEditingInitialText("");
+      options?.signal.removeEventListener("abort", cancel);
+      clearTimeout(paint);
+      const content = answer.trim();
+      if (request.current === controller) {
+        request.current = null;
+        if (content) setLocal((previous) => [...previous, { ...reply, content }]);
+        setBusy(false);
+        setDraft(null);
+      }
+      if (!controller.signal.aborted && !failed && content && owner) {
+        void persisted?.then((cloud) => cloud.storeReply(owner, id, { ...reply, content })).catch(saveFailed);
+      }
     }
-  };
+  }
 
-  // UI rendering
   return (
-    // add dark-scrollbar class here
-    <div className={`${styles.chatWrapper} flex flex-col h-full dark-scrollbar`}>
-     {/* Scoped scrollbar styles to improve dark-mode appearance */}
-     <style>{`
-       /* dark-scrollbar: thin, low-contrast thumbs for dark UI */
-       .dark-scrollbar { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.12) transparent; }
-       .dark-scrollbar::-webkit-scrollbar { width: 12px; height: 12px; }
-       .dark-scrollbar::-webkit-scrollbar-track { background: transparent; }
-       .dark-scrollbar::-webkit-scrollbar-thumb {
-         background-color: rgba(255,255,255,0.06);
-         border-radius: 9999px;
-         border: 3px solid transparent;
-         background-clip: padding-box;
-       }
-       .dark-scrollbar::-webkit-scrollbar-thumb:hover { background-color: rgba(255,255,255,0.14); }
-       @media (prefers-color-scheme: dark) {
-         .dark-scrollbar { scrollbar-color: rgba(255,255,255,0.14) transparent; }
-         .dark-scrollbar::-webkit-scrollbar-thumb { background-color: rgba(255,255,255,0.08); }
-       }
-     `}</style>
-
-      {/* messages area */}
-      <div className={`${styles.messagesArea} flex-1 overflow-y-auto dark-scrollbar`}>
-        <div className="container mx-auto max-w-4xl px-6 py-8">
-          
-          {/* Show suggested prompts ONLY if it's the initial message */}
-          {messages.length === 1 && messages[0].id === "1" && !isTyping && (
-            <div className="mb-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-              <SuggestedPrompts onSelectPrompt={handleSendMessage} />
+    <div className="chat-layout" onFocusCapture={onEngage}>
+      <div ref={viewport} className="chat-viewport" onScroll={setScrollPosition} role="region" aria-label="Conversation">
+        <div className="chat-content">
+          {!sessionId && !messages.length && (
+            <div className="chat-start">
+              <AudioLines size={29} aria-hidden="true" />
+              <h1>What would you like to work on?</h1>
+              <p>Practice an interview, improve your resume, or talk through your next move.</p>
+              <div className="chat-prompts">
+                {prompts.map((prompt) => (
+                  <button type="button" key={prompt} disabled={busy || voiceActive} onClick={() => void sendMessage(prompt)}>{prompt}</button>
+                ))}
+              </div>
             </div>
           )}
-
-          <div className="space-y-6">
-            {messages.map((message, index) => (
-              <ChatMessage
-                key={message.id}
-                message={message}
-                isLatest={index === messages.length - 1}
-                // Pass the props down
-                animationEnabled={animationEnabled}
-                wordDelayMs={wordDelayMs}
-                onEdit={handleEditMessage} // pass edit callback
-              />
-            ))}
-            {isTyping && <TypingIndicator />}
-            <div ref={messagesEndRef} />
-          </div>
+          {messages.map((message) => <ChatMessage key={message.id} message={message} onEdit={busy || voiceActive ? undefined : setEditing} />)}
+          {draft && <ChatMessage message={draft} streaming />}
+          {busy && !draft && <p role="status" className="chat-wait">Sancara is preparing a reply…</p>}
         </div>
       </div>
 
-      {/* Footer area: when teacherMode active we hide typed input and show overlay */}
-      <div className={`${styles.footer} border-t bg-card/50 backdrop-blur-sm dark:bg-zinc-900/70 dark:border-zinc-700 relative`}>
-        <div className="container mx-auto max-w-4xl px-6 py-6">
-          {!teacherMode ? (
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
-                onClick={() => {
-                  if (!teacherMode) startTeacherSession();
-                  else endTeacherSession();
-                }}
-                aria-pressed={teacherMode}
-                className={cn(
-                  "rounded-md px-3 py-1 text-sm font-medium transition",
-                  teacherMode ? "bg-destructive/90 text-white" : "bg-transparent border dark:border-zinc-700 dark:text-zinc-100"
-                )}
-              >
-                {teacherMode ? "Teacher mode: ON" : "Start Teacher Mode"}
-              </button>
+      <div className="chat-composer">
+        {!following && (
+          <Button variant="outline" size="sm" onClick={() => setFollowing(true)} className="chat-jump">
+            <ChevronDown size={16} aria-hidden="true" /> Jump to latest
+          </Button>
+        )}
+        {(historyError || chatError || voice.error) && (
+          <div className="chat-alert">
+            {historyError && <p role="status">{historyError}</p>}
+            {(chatError || voice.error) && <p role="alert">{voice.error || chatError}</p>}
+            {!voiceActive && failure && !busy && <button type="button" onClick={() => void sendMessage(failure.content, undefined, failure)}>Retry reply</button>}
+          </div>
+        )}
 
-              <div className="flex-1">
-                {/* Pass initialValue/isEditing for edit flow */}
-                <ChatInput
-                  onSend={handleSendMessage}
-                  disabled={isTyping}
-                  teacherMode={false}
-                  initialValue={editingInitialText}
-                  isEditing={!!editingMessageId}
-                />
-              </div>
+        {voiceActive ? (
+          <section className="chat-voice" aria-label="Voice controls">
+            <div className="chat-voice-heading">
+              <p role="status"><Mic size={18} aria-hidden="true" /> {voiceStatus[voice.phase]}</p>
+              <label><input type="checkbox" checked={voice.automatic} onChange={(event) => voice.setAutomatic(event.target.checked)} /> Auto-send</label>
             </div>
-          ) : (
-            // Teacher mode overlay: use teacher.listening / teacher.speaking
-            <div className="relative h-40 flex items-center justify-center">
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                {/* glowing radial light - softened for dark */}
-                <div className={cn(
-                  "rounded-full transition-all",
-                  teacher.listening ? "animate-pulse-slow" : teacher.speaking ? "animate-pulse-fast" : "opacity-50"
-                )} style={{
-                  width: 210,
-                  height: 210,
-                  boxShadow: teacher.listening ? "0 0 48px rgba(255,69,58,0.35)" : teacher.speaking ? "0 0 40px rgba(59,130,246,0.22)" : "0 0 18px rgba(0,0,0,0.06)",
-                  borderRadius: "9999px",
-                  background: teacher.listening ? "radial-gradient(circle, rgba(255,69,58,0.12), transparent 40%)" : teacher.speaking ? "radial-gradient(circle, rgba(59,130,246,0.08), transparent 40%)" : "transparent"
-                }} />
-              </div>
-
-              <div className="z-10 flex flex-col items-center gap-3 text-zinc-900 dark:text-zinc-100">
-                {/* ...logo + status... */}
-
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => {
-                      // manually restart listening if not speaking
-                      if (!teacher.speaking) {
-                        // use empty string for the required first parameter
-                        teacher.start('', handleSendMessage);
-                      }
-                    }}
-                    className="rounded-md px-3 py-1 border text-sm dark:border-zinc-700 dark:text-zinc-100"
-                  >
-                    Restart Listening
-                  </button>
-
-                  {/* New: Stop incoming assistant speech immediately */}
-                  {teacher.speaking && (
-                    <button
-                      onClick={() => {
-                        try { teacher.stopSpeaking(); } catch { /* ignore */ }
-                      }}
-                      className="rounded-md px-3 py-1 border text-sm dark:border-zinc-700 dark:text-zinc-100"
-                    >
-                      Stop Speaking
-                    </button>
-                  )}
-
-                  <button
-                    onClick={() => endTeacherSession()}
-                    className="rounded-md px-3 py-1 bg-destructive/90 text-white"
-                  >
-                    Quit Teacher Mode
-                  </button>
-                </div>
-              </div>
+            {voice.transcript && <p className="chat-voice-transcript">{voice.transcript}</p>}
+            {voice.phase === "listening" && <p className="chat-voice-help">
+              {voice.automatic ? "Pause when you’re done, or choose Send now." : "Speak at your own pace and choose Send now when you’re done."}
+            </p>}
+            <div className="chat-voice-actions">
+              {voice.phase === "listening" && <Button size="sm" onClick={voice.finish} disabled={!voice.transcript.trim()}>Send now</Button>}
+              {voice.phase === "paused" && <Button variant="outline" size="sm" onClick={voice.listen}>Retry microphone</Button>}
+              {(voice.phase === "speaking" || voice.phase === "thinking") &&
+                <Button variant="outline" size="sm" onClick={voice.listen}>Interrupt and listen</Button>}
+              <Button variant="outline" size="sm" onClick={voice.end}>Switch to text</Button>
             </div>
-          )}
-
-          <p className="mt-3 text-center text-xs text-muted-foreground">
-            Sancara can make mistakes. Consider checking important information.
-          </p>
-        </div>
+          </section>
+        ) : (
+          <div className="chat-composer-row">
+            <ChatInput onSend={(text) => void sendMessage(text)} disabled={busy} key={editing?.id} initialValue={editing?.content} isEditing={Boolean(editing)} />
+            {busy ? (
+              <Button type="button" variant="outline" onClick={() => request.current?.abort()}><Square size={16} aria-hidden="true" />Stop reply</Button>
+            ) : (
+              <Button type="button" variant="outline" onClick={() => {
+                onEngage();
+                voice.start((text, signal, onReply) => sendMessage(text, { signal, onReply }));
+              }}><Mic size={16} aria-hidden="true" />Start voice conversation</Button>
+            )}
+          </div>
+        )}
+        <p className="chat-disclaimer">Sancara can make mistakes. Check important information.</p>
       </div>
     </div>
   );
-};
+}
