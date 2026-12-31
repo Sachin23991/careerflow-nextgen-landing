@@ -1,51 +1,37 @@
-import { ArrowRight, AudioLines, FileText } from "lucide-react";
-import { Link } from "react-router-dom";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import "./landing.css";
-
-const templates = [
-  ["Classic", "A traditional layout with clear sections and serif headings."],
-  ["Modern", "A two-column layout with a sidebar for contact details and skills."],
-  ["Minimalist", "A simple single-column layout with a restrained accent."],
-  ["Visual", "A colored header and a prominent name and role."],
-  ["ATS-friendly", "A plain, single-column layout for straightforward text extraction."],
-];
+import { useEffect } from "react";
+import { ArrowRight, ArrowUpRight, LayoutTemplate } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { WorkspaceHeader } from "@/components/workspace/WorkspaceHeader";
+import { WorkspaceHero } from "@/components/workspace/WorkspaceHero";
+import { resumeTemplates, TemplateThumbnail } from "@/components/resume-builder/ResumeTemplates";
+import "./resumeBuilder.page.css";
 
 export default function ResumeBuilderHome() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === "#templates") document.getElementById("templates")?.scrollIntoView();
+  }, [hash]);
+
   return (
-    <div className="landing">
-      <header className="landing-header">
-        <div className="landing-wrap landing-nav">
-          <Link to="/" className="landing-brand"><span className="landing-brand-mark"><AudioLines size={20} aria-hidden="true" /></span>CareerFlow</Link>
-          <div className="landing-nav-actions"><ThemeToggle /><Link className="landing-nav-signin" to="/dashboard">Dashboard</Link></div>
-        </div>
-      </header>
-      <main>
-        <section className="landing-wrap landing-hero">
-          <div className="landing-hero-copy">
-            <h1>Build a resume <em>you can tailor.</em></h1>
-            <p>Add your experience, choose a layout, and export a clean document for your next application.</p>
-            <div className="landing-actions">
-              <Link className="landing-button landing-button-primary" to="/resume-builder/builder" data-testid="button-get-started"><FileText size={18} aria-hidden="true" /> Open resume builder</Link>
-              <a className="landing-button landing-button-secondary" href="#templates" data-testid="button-view-templates">View templates <ArrowRight size={16} aria-hidden="true" /></a>
-            </div>
-          </div>
-          <figure className="landing-example">
-            <figcaption>Example profile</figcaption>
-            <blockquote>Avery Patel</blockquote>
-            <div className="mt-2 space-y-3 text-sm leading-relaxed">
-              <p className="font-semibold">Product designer</p>
-              <p>Designed an onboarding flow for first-time customers, using feedback from interviews and usability tests.</p>
-              <p className="border-t border-[color:var(--line)] pt-3"><strong>Skills</strong><br />User research · Prototyping · Accessibility</p>
-            </div>
-          </figure>
-        </section>
-        <section id="templates" className="landing-section landing-tools">
-          <div className="landing-wrap">
-            <h2>Choose a layout for your resume</h2>
-            <div className="landing-grid">
-              {templates.map(([name, description]) => <article className="landing-card" key={name}><h3>{name}</h3><p>{description}</p></article>)}
-            </div>
+    <div className="workspace">
+      <WorkspaceHeader />
+      <main className="work-wrap work-main">
+        <WorkspaceHero title="Resume builder" motion="scene" description="Build a resume around the work you want next. Edit it section by section, preview your draft, and export a PDF.">
+          <Link className="work-cta" to="/resume-builder/builder" data-testid="button-get-started">Open the editor <ArrowRight size={17} aria-hidden="true" /></Link>
+          <a className="work-cta work-cta-secondary" href="#templates" data-testid="button-view-templates"><LayoutTemplate size={17} aria-hidden="true" /> View templates</a>
+        </WorkspaceHero>
+        <section id="templates" className="work-section" aria-labelledby="templates-heading">
+          <h2 id="templates-heading">Resume templates</h2>
+          <div className="resume-template-gallery">
+            {resumeTemplates.map(({ id, name, description }) => (
+              <Link key={id} to={"/resume-builder/builder?template=" + id} className="resume-template-tile">
+                <TemplateThumbnail template={id} />
+                <div className="resume-template-meta">
+                  <div><h3>{name}</h3><p>{description}</p></div>
+                  <ArrowUpRight size={16} aria-hidden="true" />
+                </div>
+              </Link>
+            ))}
           </div>
         </section>
       </main>

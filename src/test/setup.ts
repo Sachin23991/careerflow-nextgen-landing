@@ -2,11 +2,16 @@ import { vi } from "vitest";
 import '@testing-library/jest-dom';
 
 // Mock IntersectionObserver for scroll animation tests
-global.IntersectionObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}));
+class MockIntersectionObserver implements IntersectionObserver {
+  root = null;
+  rootMargin = "0px";
+  thresholds = [0];
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
+  takeRecords = () => [];
+}
+global.IntersectionObserver = MockIntersectionObserver;
 
 // Mock requestAnimationFrame for animation tests
 global.requestAnimationFrame = vi.fn().mockImplementation(cb => setTimeout(cb, 16));

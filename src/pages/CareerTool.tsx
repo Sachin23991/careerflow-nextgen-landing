@@ -110,9 +110,9 @@ function SearchDirectory({ tool }: { tool: keyof typeof listings }) {
 export function CareerTool({ tool, title, description }: { tool: string; title: string; description: string }) {
   const links = directories[tool as keyof typeof directories];
   return (
-    <section className="space-y-5 rounded-2xl border bg-card p-5 sm:p-8">
+    <section className="work-tool-panel space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold">{title}</h1>
+        <h1>{title}</h1>
         <p className="mt-2 text-muted-foreground">{description}</p>
       </div>
       {tool === "resume-analyzer" && <ResumeAnalyzer />}

@@ -174,15 +174,21 @@ export function createVoiceCapture(events: CaptureEvents, automatic: boolean) {
   }
 
   return {
-    start() {
+    start(draft = "") {
       halt();
-      previous = latest = "";
+      previous = draft;
+      latest = "";
       restartCount = 0;
       enabled = true;
-      events.transcript("");
+      events.transcript(draft);
       connect(true);
     },
     halt,
+    pause() {
+      const draft = enabled ? completeText() : "";
+      halt();
+      return draft;
+    },
     finish,
     setAutomatic(value: boolean) {
       automatic = value;

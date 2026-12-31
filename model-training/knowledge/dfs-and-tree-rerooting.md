@@ -24,6 +24,10 @@ ans[v] = ans[u] + n - 2 * size[v]
 
 For an edge of weight `w`, multiply the change by `w`. For a weighted sum over vertices, replace `n` and `size[v]` with total vertex weight and child-component weight. Use a numeric type wide enough for the maximum distance sum. On a three-vertex path, the unweighted sums are `[3, 2, 3]`. For a tree with up to 200,000 vertices, the ordinary path distance sum can exceed a signed 32-bit integer.
 
+### Distances to marked vertices
+
+Let `M` be the total marked count and `C` the number of marked vertices on the child's side of the edge. The first DFS computes child-side marked counts and the sum of depths of marked vertices from the initial root. Crossing the edge toward the child makes the `C` marked vertices on its side closer and the remaining `M - C` farther. Add `M - 2*C` to the parent's sum for a unit-weight edge, or multiply that change by the edge weight. This update depends on both sides of the edge. The child itself may be unmarked.
+
 ## Excluding one neighbor
 
 For additive contributions, subtract the child contribution before sending the updated state. For an associative merge that has no inverse, build prefix and suffix merged values for each vertex's neighbor list. Merge the prefix before a neighbor with the suffix after it. This preserves order for a merge that is associative but not commutative.

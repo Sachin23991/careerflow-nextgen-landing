@@ -1,0 +1,8 @@
+# DFS rerooting practice from problem sites
+
+1. Find the total distance from each possible root. Before coding, take one edge and predict which vertices become closer and which become farther. [CSES · Tree Distances II](https://cses.fi/problemset/task/1133/)
+2. Give each vertex its own weight and find the root with the smallest weighted distance sum. Decide what to track on each side of a cut when a vertex counts more than once. [AtCoder ABC348 E · Minimize Sum of Distances](https://atcoder.jp/contests/abc348/tasks/abc348_e?lang=en)
+3. For each start vertex of an oriented tree, count the fewest edges to reverse so it can reach every vertex. Compare the orientations required by two adjacent roots. [LeetCode 2858 · Minimum Edge Reversals So Every Node Is Reachable](https://leetcode.com/problems/minimum-edge-reversals-so-every-node-is-reachable/)
+4. Report how far each vertex is from its farthest vertex. Try a two-pass DFS and pay attention to ties when you exclude the branch you are entering. [CSES · Tree Distances I](https://cses.fi/problemset/task/1132/)
+5. Score white vertices as plus one and black vertices as minus one. For each vertex, maximize the score of a connected set that contains it. Decide when a neighboring branch is worth including. [Codeforces 1324F · Maximum White Subtree](https://codeforces.com/problemset/problem/1324/F)
+6. Count the connected vertex sets containing each vertex, with all counts taken modulo the given integer. Work out how to combine every branch except one when modular division is unavailable. [AtCoder Educational DP Contest V · Subtree](https://atcoder.jp/contests/dp/tasks/dp_v?lang=en)

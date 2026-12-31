@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "model:data": "node scripts/export-model-data.mjs"
   },
   "dependencies": {
     "@google-cloud/speech": "^7.2.1",

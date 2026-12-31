@@ -1,0 +1,164 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ChatInterface } from "@/components/chat/ChatInterface";
+import { normalizeCountedReply, requestedListCount } from "@/services/answerQuality.js";
+import { streamBotResponse } from "@/services/counselorService";
+import { AnswerFormatError, streamSancaraReply } from "@/services/sancaraReply";
+
+vi.mock("@/services/counselorService", () => ({ streamBotResponse: vi.fn() }));
+const provider = vi.mocked(streamBotResponse);
+const originalRequest = "give me the best 10 question on the rerooting tree and the topic is dfs";
+const coachingRequest = "Give me exactly three actionable tips for a junior QA interview.";
+const sourcedFollowUp = "give me some practicve question from mutliple webpagfes regarding this topic";
+const generatedQuestions = Array.from({ length: 10 }, (_, index) => (index + 1) + ". How would you handle case " + (index + 1) + "?").join("\n");
+
+beforeEach(() => provider.mockReset());
+afterEach(cleanup);
+
+function mockReply(...chunks: string[]) {
+  provider.mockImplementationOnce(async (_query, _id, onChunk) => {
+    chunks.forEach((chunk) => onChunk(chunk));
+  });
+}
+
+describe("Sancara answer quality", () => {
+  it("recognizes explicit counts without forcing a list on approximate, conflicting, or custom-format requests", () => {
+    expect(requestedListCount(originalRequest)).toBe(10);
+    expect(requestedListCount("My DFS fails on a long chain. Give me 3 fixes.")).toBe(3);
+    expect(requestedListCount("My DFS fails on a long chain. Give me 3 tips.")).toBe(3);
+    expect(requestedListCount("List two common DFS mistakes.")).toBe(2);
+    expect(requestedListCount("Give me 10 advanced DFS rerooting questions with solutions.")).toBe(10);
+    expect(requestedListCount("Give me up to 10 practice questions.")).toBeNull();
+    expect(requestedListCount("List 3 or 4 interview questions.")).toBeNull();
+    expect(requestedListCount("Give me ten questions as JSON.")).toBeNull();
+    expect(requestedListCount("Give me 10 interview questions, one question at a time.")).toBeNull();
+    expect(requestedListCount("Give me 3 questions and 2 sample answers.")).toBeNull();
+    expect(requestedListCount("Explain question 5.")).toBeNull();
+  });
+
+  it("rejects missing, repeated, misnumbered, and extra items", () => {
+    expect(normalizeCountedReply("1. One\n2. Two\n\n**Sources:**\n1. https://example.com", 3)).toBeNull();
+    expect(normalizeCountedReply("1. One\n2. One", 2)).toBeNull();
+    expect(normalizeCountedReply("1. One\n3. Two", 2)).toBeNull();
+    expect(normalizeCountedReply("1. One\n2. Two", 1)).toBeNull();
+  });
+
+  it("removes leading legacy labels and preserves requested SVG code", () => {
+    const reply = "**Edit**\nsvg\n**svgComparison**\n\n- Render an SVG.\n\n~~~svg\n<svg></svg>\n~~~\n- Test the icon.";
+    expect(normalizeCountedReply(reply, 2)).toBe("1. Render an SVG.\n\n~~~svg\n<svg></svg>\n~~~\n2. Test the icon.");
+    expect(normalizeCountedReply("- **Question 1:** How?\n- **Question 2:** Why?", 2)).toBe("1. How?\n2. Why?");
+  });
+
+  it("renders and copies the ten generated questions from the model", async () => {
+    mockReply("**Edit**\nsvgComparison\n\n" + generatedQuestions);
+    await import("@/components/chat/ReplyMarkdown");
+    const user = userEvent.setup();
+    render(<ChatInterface owner={null} sessionId={null} onEngage={vi.fn()} onNewSessionStarted={vi.fn()} onMessagesChange={vi.fn()} />);
+    await user.click(screen.getByRole("textbox", { name: "Message Sancara" }));
+    await user.paste(originalRequest);
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    const answer = screen.getByRole("article", { name: "Sancara" });
+    const list = await within(answer).findByRole("list", {}, { timeout: 4000 });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(10);
+    expect(list).toHaveTextContent("How would you handle case 10?");
+    await user.click(within(answer).getByRole("button", { name: "Copy reply" }));
+    const copied = await navigator.clipboard.readText();
+    expect(copied.match(/^\d+\. /gm)).toHaveLength(10);
+    expect(copied).not.toMatch(/svg|comparison|edit and resend/i);
+    expect(provider.mock.calls[0][3]?.assistant).toMatchObject({ message: originalRequest, expected_count: 10 });
+  }, 15_000);
+
+  it("passes a sourced follow-up and its real chat history to the model", async () => {
+    await import("@/components/chat/ReplyMarkdown");
+    const firstRequest = "I want to understand interval scheduling.";
+    const firstReply = "Start by comparing the finishing times of overlapping intervals.";
+    mockReply(firstReply);
+    mockReply("Try the [Movie Festival problem](https://cses.fi/problemset/task/1629/).");
+    const user = userEvent.setup();
+    render(<ChatInterface owner={null} sessionId={null} onEngage={vi.fn()} onNewSessionStarted={vi.fn()} onMessagesChange={vi.fn()} />);
+    async function send(text: string) {
+      await user.click(screen.getByRole("textbox", { name: "Message Sancara" }));
+      await user.paste(text);
+      await user.click(screen.getByRole("button", { name: "Send message" }));
+    }
+
+    await send(firstRequest);
+    expect(await screen.findByText(firstReply)).toBeInTheDocument();
+    await send(sourcedFollowUp);
+    const practice = screen.getAllByRole("article", { name: "Sancara" })[1];
+    expect(await within(practice).findByRole("link", { name: "Movie Festival problem" }, { timeout: 4000 })).toBeInTheDocument();
+    expect(provider.mock.calls[1][3]?.assistant).toMatchObject({ message: sourcedFollowUp, history: [
+      { role: "user", content: firstRequest },
+      { role: "assistant", content: firstReply },
+    ] });
+  }, 15_000);
+
+  it("forwards a disfluent multi-part voice request without inserting a topic or a prewritten answer", async () => {
+    const question = "Uh give me some questions on DSS, re-rooting DP. Then what do they mean by salting in the syllabus? Can I roast a classmate?";
+    const reply = "Rerooting practice: What changes in the sum of distances when you cross one edge?\n\nDid you mean sorting or password salting?";
+    const onChunk = vi.fn();
+    mockReply(reply);
+    await streamSancaraReply(question, "session", onChunk, { voice: true });
+    expect(provider.mock.calls[0][3]?.assistant).toMatchObject({ message: question, voice: true, expected_count: null, history: [] });
+    expect(provider.mock.calls[0][0]).toContain("answer the other parts first");
+    expect(onChunk).toHaveBeenCalledExactlyOnceWith(reply);
+  });
+
+  it("uses the latest explicit user topic for a follow-up after a topic change", async () => {
+    mockReply("Practice explaining the difference between INNER JOIN and LEFT JOIN.");
+    await streamSancaraReply(sourcedFollowUp, "session", vi.fn(), {
+      history: [
+        { role: "user", content: "First, teach me rerooting DP." },
+        { role: "user", content: "I want to learn SQL joins." },
+        { role: "assistant", content: "An inner join matches rows on both sides." },
+      ],
+    });
+    expect(provider.mock.calls[0][0]).toContain("I want to learn SQL joins.");
+    expect(provider.mock.calls[0][0]).not.toContain("Tree Distances II");
+  });
+
+  it("starts with the first question when the user asks for questions only", async () => {
+    mockReply("Here are the prompts.\n\n1. Which pass computes sizes?\n2. What is the root answer?\n\n---\n**📚 Sources:**\n1. Example source");
+    const onChunk = vi.fn();
+    await streamSancaraReply("Give me two beginner rerooting questions. Questions only.", "session", onChunk);
+    expect(onChunk).toHaveBeenCalledExactlyOnceWith("1. Which pass computes sizes?\n2. What is the root answer?");
+  });
+
+  it("forwards numbered follow-ups even when there was no hardcoded topic match", async () => {
+    const priorAnswer = "1. Water pressure.\n2. Inclined planes.\n3. Oscillations.";
+    mockReply("Start by writing the component of gravity parallel to the plane.");
+    const history = [{ role: "assistant" as const, content: priorAnswer }];
+    await streamSancaraReply("Give me a hint for question 2.", "session", vi.fn(), { history });
+    expect(provider.mock.calls[0][3]?.assistant).toMatchObject({ history, expected_count: null });
+  });
+
+  it("holds back an incomplete provider list and publishes only a validated repair", async () => {
+    mockReply("1. Pick an example.\n", "2. Explain your process.");
+    mockReply("- Pick an example.\n- Explain your process.\n- Review what you learned.");
+    const onChunk = vi.fn();
+    await streamSancaraReply(coachingRequest, "interview", onChunk, { voice: true });
+    expect(provider).toHaveBeenCalledTimes(2);
+    expect(provider.mock.calls[1][1]).toMatch(/^interview-format-repair-/);
+    expect(provider.mock.calls[1][3]?.assistant).toMatchObject({ message: coachingRequest, expected_count: 3, draft: "1. Pick an example.\n2. Explain your process." });
+    expect(onChunk).toHaveBeenCalledExactlyOnceWith("1. Pick an example.\n2. Explain your process.\n3. Review what you learned.");
+  });
+
+  it("reports a failed repair without showing or speaking partial content", async () => {
+    mockReply("1. One.\n2. Two.");
+    mockReply("1. One.\n2. Two.");
+    const onChunk = vi.fn();
+    await expect(streamSancaraReply(coachingRequest, "interview", onChunk)).rejects.toBeInstanceOf(AnswerFormatError);
+    expect(onChunk).not.toHaveBeenCalled();
+  });
+
+  it("keeps ordinary replies streaming and honors cancellation before any response", async () => {
+    mockReply("Two passes.", " The first computes subtree state.");
+    const onChunk = vi.fn();
+    await streamSancaraReply("How does rerooting work?", "session", onChunk);
+    expect(onChunk.mock.calls).toEqual([["Two passes."], [" The first computes subtree state."]]);
+    await expect(streamSancaraReply(originalRequest, "session", onChunk, { signal: AbortSignal.abort() }))
+      .rejects.toHaveProperty("name", "AbortError");
+    expect(provider).toHaveBeenCalledTimes(1);
+  });
+});

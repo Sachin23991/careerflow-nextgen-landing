@@ -5,9 +5,9 @@ const API_URL = import.meta.env.VITE_COUNSEL_API_URL?.trim() ||
  * @param {string} query
  * @param {string} sessionId
  * @param {(chunk: string) => void} onChunk
- * @param {{signal?: AbortSignal, apiUrl?: string, timeoutMs?: number}} options
+ * @param {{signal?: AbortSignal, apiUrl?: string, timeoutMs?: number, assistant?: object}} options
  */
-export async function streamBotResponse(query, sessionId, onChunk, { signal, apiUrl = API_URL, timeoutMs = 45_000 } = {}) {
+export async function streamBotResponse(query, sessionId, onChunk, { signal, apiUrl = API_URL, timeoutMs = 45_000, assistant } = {}) {
   if (!query.trim() || !sessionId) throw new Error("The message and session are required.");
 
   const controller = new AbortController();
@@ -27,7 +27,7 @@ export async function streamBotResponse(query, sessionId, onChunk, { signal, api
       method: "POST",
       cache: "no-store",
       headers: { "Content-Type": "application/json", Accept: "text/plain" },
-      body: JSON.stringify({ query, session_id: sessionId }),
+      body: JSON.stringify({ query, session_id: sessionId, assistant }),
       signal: controller.signal,
     });
     if (!response.ok) throw new Error(`Sancara returned HTTP ${response.status}.`);

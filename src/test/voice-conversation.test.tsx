@@ -71,12 +71,91 @@ describe("hands-free voice conversation", () => {
     expect(replies[0].text).toBe("Start with one example.");
     expect(microphones[0].alive).toBe(false);
     expect(result.current.phase).toBe("speaking");
+    expect(result.current.transcript).toBe("");
 
     act(() => replies[0].onend?.());
     expect(replies[1].text).toBe("Keep it specific.");
     act(() => replies[1].onend?.());
     expect(result.current.phase).toBe("listening");
     expect(microphones[microphones.length - 1]?.alive).toBe(true);
+  });
+
+  it("mutes speech immediately without aborting the reply or replaying it on unmute", async () => {
+    let finishReply: (() => void) | undefined;
+    const send = vi.fn(async (_text, _signal, onReply) => {
+      onReply("This sentence starts playing.");
+      await new Promise<void>((resolve) => { finishReply = resolve; });
+      onReply("This arrives after mute.");
+    });
+    const { result } = renderHook(useTeacherSession);
+    act(() => result.current.start(send));
+    act(() => speak("Tell me about DFS."));
+    await act(async () => vi.advanceTimersByTimeAsync(2400));
+    const firstMicrophone = microphones[0];
+    expect(result.current.phase).toBe("speaking");
+
+    act(() => result.current.toggleMute());
+    expect(result.current.muted).toBe(true);
+    expect(speechSynthesis.cancel).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][1].aborted).toBe(false);
+    expect(result.current.phase).toBe("thinking");
+    expect(firstMicrophone.alive).toBe(false);
+
+    act(() => result.current.toggleMute());
+    await act(async () => finishReply?.());
+    expect(result.current.muted).toBe(false);
+    expect(replies).toHaveLength(1);
+    expect(result.current.phase).toBe("listening");
+  });
+
+  it("keeps an explicitly paused microphone off through reply completion", async () => {
+    const send = vi.fn(async (_text, _signal, onReply) => {
+      onReply("Try a small tree.");
+    });
+    const { result } = renderHook(useTeacherSession);
+    act(() => result.current.start(send));
+    act(() => speak("What should I try?"));
+    await act(async () => vi.advanceTimersByTimeAsync(2400));
+    act(() => result.current.setMicPaused(true));
+    expect(result.current.phase).toBe("speaking");
+
+    act(() => replies[0].onend?.());
+    expect(result.current.phase).toBe("paused");
+    expect(microphones.every((mic) => !mic.alive)).toBe(true);
+    act(() => result.current.setMicPaused(false));
+    expect(result.current.phase).toBe("listening");
+    expect(microphones[microphones.length - 1]?.alive).toBe(true);
+  });
+
+  it("pauses a captured draft without sending it", async () => {
+    const send = vi.fn(async () => {});
+    const { result } = renderHook(useTeacherSession);
+    act(() => result.current.start(send));
+    act(() => speak("An unfinished thought"));
+    expect(result.current.transcript).toBe("An unfinished thought");
+    act(() => result.current.setMicPaused(true));
+    await act(async () => vi.advanceTimersByTimeAsync(4000));
+    expect(send).not.toHaveBeenCalled();
+    expect(result.current.transcript).toBe("An unfinished thought");
+    expect(result.current.phase).toBe("paused");
+    act(() => result.current.setMicPaused(false));
+    act(() => speak("with more detail"));
+    await act(async () => vi.advanceTimersByTimeAsync(2400));
+    expect(send).toHaveBeenCalledExactlyOnceWith("An unfinished thought with more detail", expect.any(AbortSignal), expect.any(Function));
+  });
+
+  it("speaks the reply without reading list markers, code fences, or citations", async () => {
+    const send = vi.fn(async (_text, _signal, onReply) => {
+      onReply("1. Start with the subtree size.\n~~~text\nanswer = n\n~~~\n2. Trace one edge.\n**📚 Sources:**\n1. [Example](https://example.com)");
+    });
+    const { result } = renderHook(useTeacherSession);
+    act(() => result.current.start(send));
+    act(() => speak("What is the method?"));
+    await act(async () => vi.advanceTimersByTimeAsync(2400));
+    act(() => replies[0].onend?.());
+    act(() => replies[1].onend?.());
+    expect(replies.map((reply) => reply.text)).toEqual(["Start with the subtree size.", "Trace one edge."]);
+    expect(result.current.phase).toBe("listening");
   });
 
   it("aborts the current request on interruption and discards late speech", async () => {

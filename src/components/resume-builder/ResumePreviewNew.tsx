@@ -17,7 +17,6 @@ function Section({ title, color, children }: { title: string; color: string; chi
 export function ResumePreviewNew({ data }: { data: ResumeData }) {
   const template = data.templateId;
   const modern = template === "modern";
-  const visual = template === "visual";
   const ats = template === "ats";
   const accent = ats ? "#111827" : data.primaryColor || "#3b82f6";
   const name = [data.firstName, data.lastName].filter(Boolean).join(" ") || "Your Name";
@@ -41,9 +40,10 @@ export function ResumePreviewNew({ data }: { data: ResumeData }) {
   );
 
   return (
-    <article className="min-h-[900px] space-y-5 break-words p-5 text-sm leading-relaxed sm:p-8"
+    <article data-template={template} className="resume-document min-h-[900px] space-y-5 break-words p-5 text-sm leading-relaxed sm:p-8"
       style={{ fontFamily: template === "classic" ? "Georgia, serif" : "Inter, Arial, sans-serif" }}>
-      <header className={`flex flex-wrap items-center gap-4 border-b pb-4 ${visual ? "border-t-8 pt-4" : ""}`} style={{ borderColor: accent }}>
+      <header className="resume-document-heading flex flex-wrap items-center gap-4 border-b pb-4"
+        style={{ borderColor: accent, backgroundColor: template === "visual" ? "color-mix(in srgb, " + accent + " 18%, white)" : undefined }}>
         {!ats && data.profilePicture && <img src={data.profilePicture} alt="" className="h-16 w-16 shrink-0 rounded-full object-cover" />}
         <div className="min-w-0 flex-1">
           <h1 className="text-3xl font-bold leading-tight">{name}</h1>

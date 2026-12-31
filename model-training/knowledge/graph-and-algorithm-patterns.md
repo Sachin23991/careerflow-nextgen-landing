@@ -1,3 +1,5 @@
+
+
 # Graph and algorithm interview patterns
 
 - DFS uses a stack or the call stack. Use it for reachability, components, postorder dependencies, and tree states. With adjacency lists, a traversal of the whole graph takes O(V + E) time. Traversing just one component visits only reachable vertices and edges.

@@ -1,0 +1,65 @@
+--- a/api.py
++++ b/api.py
+@@ -5,6 +5,7 @@
+ from fastapi import FastAPI
+ from fastapi.responses import StreamingResponse
+ from pydantic import BaseModel
++from general_assistant import GeneralTurn, general_model, general_response
+ from counselor import UltraAdvancedHybridCounselor  # Your main counselor class
+ import logging
+ from fastapi.middleware.cors import CORSMiddleware
+@@ -31,6 +32,9 @@
+     "http://127.0.0.1:3000",
+     "http://localhost:5173",
+     "http://127.0.0.1:5173",
++    "http://localhost:8080",
++    "http://localhost:4187",
++    "https://careerflow-nextgen-landing.vercel.app",
+ ]
+ ALLOWED_ORIGIN_REGEX = r"https://.*\.hf\.space$"  # matches https://<space>.hf.space
+ 
+@@ -56,6 +60,7 @@
+ class CounselRequest(BaseModel):
+     query: str
+     session_id: str
++    assistant: Optional[GeneralTurn] = None
+ 
+ class HealthResponse(BaseModel):
+     status: str
+@@ -91,7 +96,11 @@
+     Returns detailed info on the model and its fine-tuning worker.
+     """
+     try:
+-        return counselor.get_current_model_info()
++        return {
++            **counselor.get_current_model_info(),
++            "general_response_model": general_model(),
++            "general_assistant_protocol": 1,
++        }
+     except Exception as e:
+         logger.error(f"Error in /model-info: {e}")
+         return {"error": f"An unexpected error occurred: {e}"}
+@@ -102,6 +111,13 @@
+     Main endpoint for asking the counselor a question.
+     (Your streaming implementation is great, no changes)
+     """
++    if request.assistant is not None:
++        return await general_response(
++            request.assistant,
++            fallback_model=counselor.current_model,
++            search_keys=tuple(getattr(counselor, "tavily_keys_list", ()) or ()),
++        )
++
+     async def stream_gen():
+         try:
+             async for chunk in counselor.get_comprehensive_answer(request.query, request.session_id):
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -4,6 +4,7 @@
+ fastapi==0.104.1
+ uvicorn[standard]==0.24.0
+ pydantic==2.5.0
++httpx>=0.27,<0.29
+ 
+ # --- Transformers & ML ---
+ transformers==4.35.2

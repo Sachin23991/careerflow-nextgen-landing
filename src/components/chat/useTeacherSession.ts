@@ -5,11 +5,13 @@ type Phase = CapturePhase | "idle" | "thinking" | "speaking";
 type SendTurn = (text: string, signal: AbortSignal, onReply: (chunk: string) => void) => Promise<void>;
 
 const speechChunkLimit = 190;
+const spokenReplyLimit = 420;
 
 function speechBoundary(text: string) {
   for (const end of text.matchAll(/[.!?](?=\s|$)|\n/g)) {
     const index = end.index ?? 0;
     if (index >= speechChunkLimit) break;
+    if (end[0] === "." && /^\s*\d+\.$/.test(text.slice(0, index + 1))) continue;
     if (end[0] === "." && /\b(?:mr|ms|mrs|dr|prof|vs|[a-z])\.$/i.test(text.slice(0, index + 1))) continue;
     return index + 1;
   }
@@ -23,12 +25,17 @@ export function useTeacherSession() {
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState("");
   const [automatic, setAutomatic] = useState(true);
+  const [muted, setMuted] = useState(false);
+  const [micPaused, setMicrophonePaused] = useState(false);
   const automaticRef = useRef(true);
+  const mutedRef = useRef(false);
   const session = useRef<{
     end: () => void;
     listen: () => void;
     finish: () => void;
     setAutomatic: (value: boolean) => void;
+    muteReply: () => void;
+    setMicPaused: (value: boolean) => void;
   } | null>(null);
 
   const end = useCallback(() => {
@@ -37,6 +44,7 @@ export function useTeacherSession() {
     setPhase("idle");
     setTranscript("");
     setError("");
+    setMicrophonePaused(false);
   }, []);
 
   useEffect(() => () => session.current?.end(), []);
@@ -45,6 +53,13 @@ export function useTeacherSession() {
     automaticRef.current = value;
     setAutomatic(value);
     session.current?.setAutomatic(value);
+  }
+
+  function toggleMute() {
+    const value = !mutedRef.current;
+    mutedRef.current = value;
+    setMuted(value);
+    if (value) session.current?.muteReply();
   }
 
   function start(send: SendTurn) {
@@ -64,6 +79,11 @@ export function useTeacherSession() {
     let pending = "";
     let queue: string[] = [];
     let playbackFailed = false;
+    let microphonePaused = false;
+    let pausedDraft = "";
+    let skipSpeech = false;
+    let spokenCharacters = 0;
+    let codeFence = "";
 
     const capture = createVoiceCapture({
       phase: setPhase,
@@ -72,9 +92,7 @@ export function useTeacherSession() {
       submit: (text) => void submit(text),
     }, automaticRef.current);
 
-    function interrupt() {
-      controller?.abort();
-      controller = null;
+    function stopPlayback() {
       queue = [];
       pending = "";
       clearTimeout(playbackTimer);
@@ -82,6 +100,21 @@ export function useTeacherSession() {
         utterance.onend = utterance.onerror = null;
         utterance = null;
         synth?.cancel();
+      }
+    }
+
+    function interrupt() {
+      controller?.abort();
+      controller = null;
+      stopPlayback();
+    }
+
+    function startListening() {
+      if (microphonePaused) setPhase("paused");
+      else {
+        const draft = pausedDraft;
+        pausedDraft = "";
+        capture.start(draft);
       }
     }
 
@@ -104,7 +137,7 @@ export function useTeacherSession() {
         }
         if (queue.length) speakNext();
         else if (controller) setPhase("thinking");
-        else capture.start();
+        else startListening();
       }
 
       current.onend = () => settle();
@@ -118,14 +151,30 @@ export function useTeacherSession() {
     }
 
     function enqueue(text: string) {
-      if (!canSpeak || playbackFailed) return;
-      const clean = text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*#_`~]/g, "").trim();
+      if (skipSpeech || !canSpeak || playbackFailed) return;
+      const fence = text.trimStart().match(/^(\x60{3,}|~{3,})/)?.[1];
+      if (fence) {
+        if (!codeFence) codeFence = fence;
+        else if (fence.startsWith(codeFence)) codeFence = "";
+        return;
+      }
+      if (codeFence) return;
+      const clean = text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .replace(/https?:\/\/\S+/g, "").replace(/[*#_\x60~]/g, "").trim()
+        .replace(/^(?:\d+[.)]|[-+•])(?:\s+|$)/, "");
       if (!clean) return;
-      queue.push(clean);
+      if (/^(?:[📚📖🔗]\s*)?(?:Sources|References|Further reading)\s*:?$/iu.test(clean)) {
+        skipSpeech = true;
+        return;
+      }
+      spokenCharacters += clean.length;
+      if (spokenCharacters > spokenReplyLimit) skipSpeech = true;
+      queue.push(skipSpeech ? "The rest is in the chat." : clean);
       speakNext();
     }
 
     function receive(chunk: string, finished = false) {
+      if (skipSpeech) return;
       pending += chunk;
       let end = speechBoundary(pending);
       while (end > 0) {
@@ -141,9 +190,13 @@ export function useTeacherSession() {
 
     async function submit(text: string) {
       if (!active || controller) return;
+      setTranscript("");
       setPhase("thinking");
-      setError(canSpeak ? "" : "Spoken replies are unavailable in this browser. The reply will appear in chat.");
+      setError(canSpeak || mutedRef.current ? "" : "Spoken replies are unavailable in this browser. The reply will appear in chat.");
       playbackFailed = false;
+      skipSpeech = mutedRef.current;
+      spokenCharacters = 0;
+      codeFence = "";
       const turn = new AbortController();
       controller = turn;
       try {
@@ -157,7 +210,7 @@ export function useTeacherSession() {
         if (controller === turn) {
           pending = "";
           controller = null;
-          if (!utterance) capture.start();
+          if (!utterance) startListening();
         }
       }
     }
@@ -172,13 +225,31 @@ export function useTeacherSession() {
         capture.halt();
         interrupt();
         setError("");
-        capture.start();
+        startListening();
+      },
+      muteReply() {
+        const wasSpeaking = Boolean(utterance);
+        skipSpeech = true;
+        stopPlayback();
+        if (controller) setPhase("thinking");
+        else if (wasSpeaking) startListening();
+      },
+      setMicPaused(value) {
+        microphonePaused = value;
+        setMicrophonePaused(value);
+        if (value) {
+          pausedDraft = capture.pause();
+          setTranscript(pausedDraft);
+        } else {
+          setError("");
+        }
+        if (!controller && !utterance) startListening();
       },
       finish: capture.finish,
       setAutomatic: capture.setAutomatic,
     };
-    if (!canSpeak) setError("Spoken replies are unavailable in this browser. Replies will appear in chat.");
-    capture.start();
+    if (!canSpeak && !mutedRef.current) setError("Spoken replies are unavailable in this browser. Replies will appear in chat.");
+    startListening();
   }
 
   return {
@@ -187,6 +258,10 @@ export function useTeacherSession() {
     listen: () => session.current?.listen(),
     finish: () => session.current?.finish(),
     setAutomatic: toggleAutomatic,
+    toggleMute,
+    setMicPaused: (value: boolean) => session.current?.setMicPaused(value),
+    muted,
+    micPaused,
     automatic,
     phase,
     transcript,

@@ -76,7 +76,7 @@ export default function CareerAssistant() {
   }
 
   return (
-    <div className="assistant-page">
+    <div className="workspace assistant-page">
       <MainHeader
         signedIn={Boolean(user)}
         historyOpen={historyOpen}
@@ -98,6 +98,7 @@ export default function CareerAssistant() {
             key={version}
             owner={owner}
             sessionId={sessionId}
+            getVoiceToken={user ? () => user.getIdToken() : undefined}
             onEngage={() => { engaged.current = true; }}
             onNewSessionStarted={setSessionId}
             onMessagesChange={receiveMessages}

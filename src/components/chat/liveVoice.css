@@ -1,0 +1,71 @@
+.live-voice-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  background: var(--chat-panel, #fcfaf4);
+  color: var(--chat-ink, #152a20);
+  overflow: auto;
+}
+
+.live-voice-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: min(100%, 460px);
+}
+
+.live-voice-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px clamp(16px, 5vw, 48px);
+  border-bottom: 1px solid var(--chat-line, #dce3d4);
+}
+
+.live-voice-header h1 { font-size: clamp(18px, 3vw, 24px); font-weight: 700; }
+.live-voice-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 22px 16px;
+  text-align: center;
+  overflow: auto;
+}
+
+.live-voice-orb {
+  --voice-level: 0;
+  display: grid;
+  place-items: center;
+  width: clamp(112px, 28vw, 192px);
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  color: #f2faf2;
+  background: radial-gradient(circle at 36% 30%, #609676, #214d3a 72%);
+  transform: scale(calc(1 + var(--voice-level) * .16));
+  box-shadow: 0 0 0 calc(8px + var(--voice-level) * 20px) rgba(92, 145, 109, .18);
+}
+
+.live-voice-orb[data-phase="speaking"] { background: radial-gradient(circle at 36% 30%, #6d9dab, #285369 72%); }
+.live-voice-orb[data-phase="thinking"], .live-voice-orb[data-phase="reconnecting"] { opacity: .74; }
+.live-voice-status { font-size: clamp(19px, 4vw, 26px); font-weight: 700; }
+.live-voice-note, .live-voice-caption { max-width: 52ch; color: var(--chat-secondary, #53675d); }
+.live-voice-caption { max-height: 22vh; overflow: auto; overflow-wrap: anywhere; }
+
+.live-voice-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+  padding: 14px 14px max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--chat-line, #dce3d4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-voice-orb { transform: none; box-shadow: 0 0 0 8px rgba(92, 145, 109, .18); }
+}

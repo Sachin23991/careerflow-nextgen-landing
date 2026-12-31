@@ -1,10 +1,10 @@
-import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { selectionControl } from "./selectionControl";
 import { Button } from "@/components/ui/button";
 import { Check, ArrowLeft } from "lucide-react";
-import type { ResumeData, ResumeTemplate } from "@shared/schema";
+import type { ResumeData } from "@shared/schema";
 import { ColorPicker } from "../ColorPicker";
+import { resumeTemplates, TemplateThumbnail } from "./ResumeTemplates";
 
 interface TemplateSelectionStepProps {
   data: ResumeData;
@@ -13,19 +13,8 @@ interface TemplateSelectionStepProps {
   onBack: () => void;
 }
 
-const templates: { id: ResumeTemplate; name: string; description: string }[] = [
-  { id: "classic", name: "Classic", description: "Traditional chronological format with clean lines" },
-  { id: "modern", name: "Modern", description: "Two-column layout with sidebar for skills" },
-  { id: "minimalist", name: "Minimalist", description: "Clean design with ample whitespace" },
-  { id: "visual", name: "Visual/Infographic", description: "Timeline and skill bars for visual impact" },
-  { id: "ats", name: "ATS-Friendly", description: "Simple format optimized for applicant tracking systems" },
-];
-
 export function TemplateSelectionStep({ data, updateData, onNext, onBack }: TemplateSelectionStepProps) {
-  const [primaryColor, setPrimaryColor] = useState(data.primaryColor || "#3b82f6");
-
   const handleColorChange = (color: string) => {
-    setPrimaryColor(color);
     updateData({ primaryColor: color });
   };
 
@@ -51,7 +40,7 @@ export function TemplateSelectionStep({ data, updateData, onNext, onBack }: Temp
 
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {templates.map((template) => (
+          {resumeTemplates.map((template) => (
             <Card
               key={template.id}
               className={`p-4 cursor-pointer transition-all hover-elevate ${
@@ -79,16 +68,14 @@ export function TemplateSelectionStep({ data, updateData, onNext, onBack }: Temp
                   )}
                 </div>
                 
-                <div className="h-32 bg-muted rounded-md flex items-center justify-center text-xs text-muted-foreground">
-                  {template.name} Preview
-                </div>
+                <TemplateThumbnail template={template.id} />
               </div>
             </Card>
           ))}
         </div>
 
         <Card className="p-6">
-          <ColorPicker color={primaryColor} onChange={handleColorChange} />
+          <ColorPicker color={data.primaryColor || "#3b82f6"} onChange={handleColorChange} />
         </Card>
 
         <div className="flex justify-end pt-4">

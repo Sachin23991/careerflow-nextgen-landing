@@ -16,19 +16,15 @@ export function FinalPreviewStep({ data, onBack, onEdit, onReset }: FinalPreview
 
   return (
     <div className="resume-final space-y-6 animate-in fade-in duration-500">
-      <div className="flex items-center justify-between gap-4">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onBack}
-          data-testid="button-back"
-          className="gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back
-        </Button>
-
-        <div className="flex gap-2">
+      <div className="resume-final-heading">
+        <div>
+          <h2>Review your resume</h2>
+          <p>Choose Save as PDF in the print dialog to export this layout.</p>
+        </div>
+        <div className="resume-final-actions">
+          <Button variant="ghost" size="sm" onClick={onBack} data-testid="button-back">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Template
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -51,35 +47,19 @@ export function FinalPreviewStep({ data, onBack, onEdit, onReset }: FinalPreview
         </div>
       </div>
 
-      <div className="text-center space-y-2">
-        <h2 className="text-3xl font-bold">Your Resume is Ready!</h2>
-        <p className="text-muted-foreground">
-          Review your resume, then choose Save as PDF in the print dialog.
-        </p>
-      </div>
-
-      <div className="resume-print-preview max-w-4xl mx-auto bg-muted p-8 rounded-md">
-        <div className="bg-white dark:bg-card shadow-lg rounded-md overflow-hidden">
+      <div className="resume-print-preview">
+        <div>
           <ResumePreviewNew data={data} />
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto flex flex-wrap justify-center gap-4">
+      <div className="resume-final-footer">
         <Button
           variant="outline"
           onClick={() => setConfirm(true)}
           data-testid="button-start-over"
         >
           Clear draft
-        </Button>
-        <Button
-          size="lg"
-          onClick={handleExport}
-          data-testid="button-export"
-          className="gap-2"
-        >
-          <Download className="h-5 w-5" />
-          Download Resume
         </Button>
       </div>
       {confirm && (
