@@ -1,5 +1,6 @@
 """Open-domain reply generation for the DreamFlow Hugging Face Space."""
 
+import asyncio
 import json
 import logging
 import os
@@ -19,6 +20,8 @@ logger = logging.getLogger(__name__)
 GOOGLE_API = "https://generativelanguage.googleapis.com/v1beta/models/"
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 MAX_SOURCES = 5
+RESEARCH_BUDGET = 10
+FIRST_CHUNK_BUDGET = 12
 RESEARCH_REQUEST = re.compile(
     r"\b(?:search (?:the web|online)|(?:look|check) (?:it |that )?up|"
     r"(?:from|across|on)\b.{0,40}\b(?:web(?:\s*pag\w*|\s*sites?)?|internet|online sources?)|"
@@ -39,6 +42,7 @@ class GeneralTurn(BaseModel):
     message: str = Field(min_length=1, max_length=32000)
     history: list[ConversationMessage] = Field(default_factory=list, max_length=10)
     voice: bool = False
+    visual: bool = False
     language: Optional[Literal["English", "Hindi", "Bengali", "Tamil", "Telugu", "Marathi", "Spanish", "French", "German", "Arabic", "Japanese"]] = None
     format: Optional[Literal["Summary", "Bullet points", "Step by step"]] = None
     expected_count: Optional[int] = Field(default=None, ge=1, le=50)
@@ -97,6 +101,15 @@ def generation_payload(turn: GeneralTurn, *, research_requested=False, sources=(
         guidance.append(f"Preferred format is {turn.format}. An explicit request from the user takes priority.")
     if turn.voice:
         guidance.append("Start with a short spoken answer or useful next step. Put longer detail after it. Keep code and citations in the text.")
+    if turn.visual and turn.expected_count is None and not turn.questions_only:
+        guidance.append(
+            "Create a visual lesson in the requested language. Start with a short takeaway. "
+            "Use a two-column Markdown table with a header, separator and 2–8 rows. "
+            "For a process use a concise stage name and a description of what changes at that stage. "
+            "For a numerical comparison use labels and nonnegative numbers with the unit in the header. "
+            "Use comparable, supported values only. Place citations outside the table. "
+            "Follow any explicit user format first."
+        )
     if turn.expected_count is not None:
         guidance.append(
             f"The requested list needs exactly {turn.expected_count} distinct top-level numbered items. "
@@ -228,6 +241,13 @@ async def stream_text(response: httpx.Response, sources: list[dict]):
         yield references
 
 
+async def research(client, provider_headers, model, turn, search_keys):
+    # Restrict the Gemini credential to the planner, never to the search provider.
+    async with httpx.AsyncClient(headers=provider_headers, timeout=8) as planner:
+        query = await search_query(planner, model, turn)
+    return await retrieve(client, query, tuple(search_keys)) if query else []
+
+
 async def general_response(turn: GeneralTurn, *, fallback_model=None, search_keys=()):
     """Stream the general turn without invoking the legacy intent or search pipeline."""
     if not turn.message.strip():
@@ -252,9 +272,24 @@ async def general_response(turn: GeneralTurn, *, fallback_model=None, search_key
         finally:
             await client.aclose()
 
-    async def chunks(response: httpx.Response, sources: list[dict]):
+    async def open_stream(candidate, payload, sources):
+        nonlocal upstream
+        upstream = await client.send(client.build_request(
+            "POST", GOOGLE_API + candidate + ":streamGenerateContent",
+            params={"alt": "sse"}, headers=provider_headers, json=payload,
+        ), stream=True)
+        upstream.raise_for_status()
+        stream = stream_text(upstream, sources)
+        # A successful HTTP response can contain only metadata or an empty candidate.
+        async for piece in stream:
+            if piece.strip():
+                return piece, stream
+        raise ValueError("The model returned no visible content.")
+
+    async def chunks(first, stream):
         try:
-            async for piece in stream_text(response, sources):
+            yield first
+            async for piece in stream:
                 yield piece
         finally:
             await close()
@@ -263,14 +298,12 @@ async def general_response(turn: GeneralTurn, *, fallback_model=None, search_key
         requested = wants_research(turn.message)
         sources = []
         if requested and search_keys:
-            # Keep the Gemini and search credentials scoped to their own requests.
-            async with httpx.AsyncClient(headers=provider_headers, timeout=10) as planner:
-                try:
-                    query = await search_query(planner, model, turn)
-                    if query:
-                        sources = await retrieve(client, query, tuple(search_keys))
-                except (httpx.HTTPError, ValueError):
-                    logger.info("DreamFlow could not plan the optional web lookup.")
+            try:
+                sources = await asyncio.wait_for(
+                    research(client, provider_headers, model, turn, search_keys), RESEARCH_BUDGET
+                )
+            except (asyncio.TimeoutError, httpx.HTTPError, ValueError):
+                logger.info("DreamFlow could not finish the optional web lookup.")
 
         payload = generation_payload(turn, research_requested=requested, sources=sources)
         models = [model]
@@ -279,22 +312,24 @@ async def general_response(turn: GeneralTurn, *, fallback_model=None, search_key
         for candidate in models:
             if not re.fullmatch(r"[A-Za-z0-9._-]+", candidate):
                 continue
-            upstream = await client.send(client.build_request(
-                "POST", GOOGLE_API + candidate + ":streamGenerateContent",
-                params={"alt": "sse"}, headers=provider_headers, json=payload,
-            ), stream=True)
-            if upstream.is_success:
-                return StreamingResponse(
-                    chunks(upstream, sources),
-                    media_type="text/plain",
-                    headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
-                    background=BackgroundTask(close),
+            try:
+                first, stream = await asyncio.wait_for(
+                    open_stream(candidate, payload, sources), FIRST_CHUNK_BUDGET
                 )
-            status = upstream.status_code
-            await upstream.aclose()
-            upstream = None
-            if status not in {404, 429, 503}:
-                break
+            except (asyncio.TimeoutError, httpx.HTTPError, ValueError):
+                status = upstream.status_code if upstream is not None else None
+                if upstream is not None:
+                    await upstream.aclose()
+                    upstream = None
+                if status is not None and 400 <= status < 500 and status not in {404, 408, 429}:
+                    break
+                continue
+            return StreamingResponse(
+                chunks(first, stream),
+                media_type="text/plain",
+                headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+                background=BackgroundTask(close),
+            )
     except httpx.HTTPError:
         logger.info("DreamFlow's general model connection failed.")
     except BaseException:

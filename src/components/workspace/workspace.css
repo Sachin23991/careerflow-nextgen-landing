@@ -194,6 +194,12 @@
   .work-tool-card > div:last-child { padding-right: 16px; }
   .work-tool-arrow { top: 13px; right: 12px; width: 15px; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .work-hero-copy { animation: hero-arrive .42s ease-out; }
+  .work-tool-icon { transition: transform .25s; }
+  .work-tool-card:is(:hover,:focus-within) .work-tool-icon { transform: perspective(300px) rotateY(-14deg) translateY(-2px); }
+  @keyframes hero-arrive { from { opacity: 0; transform: translateY(8px); } }
+}
 @media (prefers-reduced-motion: reduce) {
   .workspace :is(.work-nav a, .work-tool-card, .work-cta) { transition: none; }
   .work-tool-card:hover { transform: none; }

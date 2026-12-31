@@ -1,5 +1,12 @@
 # CareerFlow audit
 
+## Sancara visual teaching and Space check
+
+- The live Space at revision `7b3c68185cb3bc3a5da9e60c06efa6b115a24b60` accepted `query` and `session_id`. Its counselor awaited a complete answer before yielding it. The health endpoint returned `critical`, and a sample water-cycle lesson hit the client’s 45-second inactivity limit. The integration patch applied successfully to an isolated copy of that revision. The optimized Python handler was tested locally with simulated provider streams. [Hosted API](https://huggingface.co/spaces/Sachin21112004/DreamFlow-AI/blob/main/api.py) · [Counselor](https://huggingface.co/spaces/Sachin21112004/DreamFlow-AI/blob/main/counselor.py)
+- In **Sancara → Visualize**, type a topic or select an editable example. A compatible reply can produce a step diagram or a numerical chart. Tree rerooting accepts connected, unweighted JSON edge lists of up to nine nodes with short alphanumeric labels. Label/value comparisons and tree distances are computed locally, independently of the model reply.
+- Chromium checks on the production build covered WebGL pause, resume, reduced motion, the editable tree starter, moving the root across an edge, the local chart and the original Markdown table. The interactive water-cycle walkthrough used a simulated response. The mobile check used a 390 px viewport. The signed-out dashboard route redirected to login.
+- The resume builder’s Three.js scene now batches 84 separate ribbon contours into three indexed line draws. The Sancara scene loads after the composer and releases its renderer when hidden. Desktop and mobile timings below are from the earlier review.
+
 ## Sancara interface and reliability review
 
 The updated workspace puts typing, dictation, voice and reply preferences in one composer. The starting prompts insert editable text. Title search covers loaded history, with 40 older conversations available per expansion. These choices draw on [ChatGPT's sidebar search](https://help.openai.com/en/articles/10056348-finding-your-chats-projects-and-files-in-chatgpt) and [Claude's tone and format controls](https://support.claude.com/en/articles/10185728-use-claude-s-personalization-features).

@@ -160,7 +160,7 @@ export function useTeacherSession(preferences = defaults) {
         else if (fence.startsWith(codeFence)) codeFence = "";
         return;
       }
-      if (codeFence) return;
+      if (codeFence || /^\s*\|/.test(text)) return;
       const clean = text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
         .replace(/https?:\/\/\S+/g, "").replace(/[*#_\x60~]/g, "").trim()
         .replace(/^(?:\d+[.)]|[-+•])(?:\s+|$)/, "");

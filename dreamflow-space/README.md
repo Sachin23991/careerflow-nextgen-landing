@@ -12,6 +12,12 @@ The structured path uses the Space's existing **GOOGLE_API_KEY** or **GEMINI_API
 
 For requests that need sources, Gemini plans a focused search query and the server uses the Space's existing Tavily account. The server shows links for retrieved excerpts the answer actually cites. Other prompts skip web retrieval. The general path uses the chat history provided with the request and does not submit user messages as classifier training data.
 
+## Teaching visuals and response timing
+
+A request with **assistant.visual** set to **true** asks the model for a short explanation and a two-column Markdown table. Sancara renders stage descriptions as a walkthrough and comparable nonnegative numbers as a bar chart. The original table remains available for copying, history and export. Tree rerooting and labeled numerical inputs can also render directly from a user message.
+
+The optional research step has a shared ten-second budget. Each configured model has twelve seconds to start returning visible text. An empty stream, timeout or transient provider error can switch to the fallback before the first displayed chunk. Once delivery starts, the response stays on that stream.
+
 ## Verify
 
 ~~~sh

@@ -1,6 +1,16 @@
 const API_URL = import.meta.env.VITE_COUNSEL_API_URL?.trim() ||
   "https://sachin21112004-dreamflow-ai.hf.space/counsel";
 
+const legacyFailures = [
+  "An error occurred during streaming.",
+  "I'm sorry, I'm encountering an unexpected error while processing your request. Please try again.",
+];
+
+function checkReply(text) {
+  if (!text.trim()) throw new Error("Sancara returned an empty reply.");
+  if (legacyFailures.includes(text.trim())) throw new Error("The model failed to generate a reply.");
+}
+
 /**
  * @param {string} query
  * @param {string} sessionId
@@ -37,26 +47,32 @@ export async function streamBotResponse(query, sessionId, onChunk, { signal, api
 
     if (!response.body) {
       const text = await response.text();
-      if (!text.trim()) throw new Error("Sancara returned an empty reply.");
+      checkReply(text);
       onChunk(text);
       return;
     }
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
-    let receivedText = false;
+    let prefix = "";
+    let streaming = false;
     try {
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         resetTimeout();
         const chunk = decoder.decode(value, { stream: true });
-        receivedText ||= Boolean(chunk.trim());
-        if (chunk) onChunk(chunk);
+        if (!streaming) {
+          prefix += chunk;
+          if (legacyFailures.some((failure) => failure.startsWith(prefix.trim()))) continue;
+          streaming = true;
+          onChunk(prefix);
+          prefix = "";
+        } else if (chunk) onChunk(chunk);
       }
-      const last = decoder.decode();
+      const last = prefix + decoder.decode();
+      if (!streaming) checkReply(last);
       if (last) onChunk(last);
-      if (!receivedText && !last.trim()) throw new Error("Sancara returned an empty reply.");
     } finally {
       reader.releaseLock();
     }

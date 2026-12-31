@@ -1,16 +1,18 @@
 import { useEffect, useRef } from "react";
 import {
-  BufferGeometry, Float32BufferAttribute, Group, Line, LineBasicMaterial, PerspectiveCamera,
+  BufferGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, PerspectiveCamera,
   Points, PointsMaterial, Scene, WebGLRenderer,
 } from "three";
 
 function ribbonLines(material: LineBasicMaterial, layer: number) {
-  const ribbon = new Group();
+  const positions: number[] = [];
+  const indices: number[] = [];
   const divisions = 100;
   for (let line = 0; line < 28; line++) {
     const offset = (line / 27 - 0.5);
-    const positions: number[] = [];
+    const start = positions.length / 3;
     for (let i = 0; i <= divisions; i++) {
+      if (i > 0) indices.push(start + i - 1, start + i);
       const t = i / divisions;
       const angle = -2.3 + t * 4.6 + layer * 0.28;
       const radius = 2.17 + 0.42 * Math.sin(t * 4 + layer) + offset * 0.68 + layer * 0.22;
@@ -20,11 +22,12 @@ function ribbonLines(material: LineBasicMaterial, layer: number) {
         Math.sin(t * 6.4 + offset * 3.3) * 0.74 + layer * 0.4,
       );
     }
-    const geometry = new BufferGeometry();
-    geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-    ribbon.add(new Line(geometry, material));
   }
-  return ribbon;
+  // Each ribbon shares a transform and material, so its contours can use one draw call.
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  return new LineSegments(geometry, material);
 }
 
 export default function WorkspaceScene({ onUnavailable }: { onUnavailable: () => void }) {
@@ -113,7 +116,7 @@ export default function WorkspaceScene({ onUnavailable }: { onUnavailable: () =>
       hero?.removeEventListener("pointermove", move);
       hero?.removeEventListener("pointerleave", resetPointer);
       renderer.domElement.removeEventListener("webglcontextlost", lost);
-      art.traverse((object) => { if (object instanceof Line) object.geometry.dispose(); });
+      for (const layer of layers) layer.geometry.dispose();
       points.dispose();
       mint.dispose();
       blue.dispose();

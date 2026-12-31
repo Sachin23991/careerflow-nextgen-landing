@@ -4,8 +4,13 @@ import { createRecognition, microphoneError, type BrowserSpeechRecognition } fro
 import { formats, languages } from "../../config/assistant-preferences.js";
 import { ResponseSettings, type Preferences } from "./ResponseSettings";
 
+const visualExamples = [
+  { icon: GraduationCap, title: "Reroot a tree", text: "Visualize DFS tree rerooting for [[1,2],[1,3],[2,4],[2,5],[3,6]]. Explain the sum of distances." },
+  { icon: Lightbulb, title: "Compare values", text: "Visualize: Design=12, Research=8, Testing=5" },
+];
+
 const starters = [
-  { icon: GraduationCap, title: "Learn", text: "Teach me a new concept using a worked example. The topic is " },
+  { icon: GraduationCap, title: "Visualize", text: "Teach me visually, step by step: " },
   { icon: PenLine, title: "Write", text: "Help me rewrite this for clarity and impact. Here’s my draft: " },
   { icon: Code2, title: "Code", text: "Help me debug this code. Explain what’s going wrong and how to fix it.\n" },
   { icon: Lightbulb, title: "Brainstorm", text: "Brainstorm five creative ideas for " },
@@ -97,7 +102,7 @@ export function ChatInput({
   }
 
   function send() {
-    if (!message.trim() || disabled || mic.current || offline || tooLong) return;
+    if (!message.trim() || disabled || mic.current || offline || tooLong || showExamples) return;
     onSend(message.trim());
     setMessage("");
   }
@@ -110,6 +115,7 @@ export function ChatInput({
   }
 
   const tooLong = message.trim().length > 32_000;
+  const showExamples = message.trim() === starters[0].text.trim();
   const selected = [
     preferences.language !== "auto" && languages[preferences.language],
     preferences.format !== "auto" && formats[preferences.format],
@@ -142,7 +148,7 @@ export function ChatInput({
           {disabled ? (
             <button type="button" className="chat-primary" onClick={onStop} aria-label="Stop reply"><Square size={15} fill="currentColor" /></button>
           ) : message.trim() || recording ? (
-            <button type="button" className="chat-primary" onClick={send} disabled={recording || offline || tooLong}
+            <button type="button" className="chat-primary" onClick={send} disabled={recording || offline || tooLong || showExamples}
               aria-label="Send message"><ArrowUp size={21} /></button>
           ) : (
             <button type="button" className="chat-primary chat-speak" disabled={offline} aria-label="Start voice conversation" onClick={onVoice}>
@@ -155,8 +161,8 @@ export function ChatInput({
       {micError && <p className="chat-alert" role="alert">{micError}</p>}
       {tooLong && <p className="chat-alert" role="alert">Please shorten your message to 32,000 characters or fewer.</p>}
       {welcome && (
-        <div className="chat-prompts" style={{ visibility: message || recording ? "hidden" : "visible" }}>
-          {starters.map(({ icon: Icon, title, text }) => (
+        <div className="chat-prompts" style={{ visibility: (message && !showExamples) || recording ? "hidden" : "visible" }}>
+          {(showExamples ? visualExamples : starters).map(({ icon: Icon, title, text }) => (
             <button key={title} type="button" onClick={() => {
               setMessage(text);
               textarea.current?.focus();

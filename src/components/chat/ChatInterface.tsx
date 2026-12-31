@@ -109,8 +109,15 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
   useEffect(() => onMessagesChange(draft ? [...messages, draft] : messages), [draft, messages, onMessagesChange]);
 
   useLayoutEffect(() => {
-    if (following && viewport.current) viewport.current.scrollTop = viewport.current.scrollHeight;
-  }, [draft, busy, messages, following]);
+    const panel = viewport.current;
+    if (!panel || !following) return;
+    const follow = () => { panel.scrollTop = panel.scrollHeight; };
+    follow();
+    if (!panel.firstElementChild || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(follow);
+    observer.observe(panel.firstElementChild);
+    return () => observer.disconnect();
+  }, [following]);
 
   function setScrollPosition() {
     const panel = viewport.current;
@@ -211,7 +218,7 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
         let detail = "Sancara couldn’t connect. Check your connection and retry.";
         if (error instanceof AnswerFormatError) detail = error.message;
         else if (reason?.message.includes("HTTP 429")) detail = "Too many requests. Wait a moment before retrying.";
-        else if (reason?.message.includes("HTTP 5")) detail = "Sancara is temporarily unavailable. Try again shortly.";
+        else if (reason?.message.includes("HTTP 5") || reason?.message.includes("model failed")) detail = "Sancara is temporarily unavailable. Try again shortly.";
         else if (reason?.message.includes("HTTP 4")) detail = "The request was declined. Check your message and try again.";
         else if (reason?.message.includes("too long")) detail = "The reply timed out. Try again or split your question into parts.";
         else if (answer.trim()) detail = "The reply stopped early. Retry to get the full answer.";
@@ -251,7 +258,10 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
               <h1>How can I <em>help</em> today?</h1>
             </div>
           )}
-          {messages.map((message) => <ChatMessage key={message.id} message={message} onEdit={busy || voiceActive ? undefined : setEditing} />)}
+          {messages.map((message, index) => (
+            <ChatMessage key={message.id} message={message} previous={messages[index - 1]}
+              onEdit={busy || voiceActive ? undefined : setEditing} />
+          ))}
           {draft && <ChatMessage message={draft} streaming />}
           {busy && !draft && <p role="status" className="chat-wait"><span />Sancara is preparing a reply…</p>}
         </div>

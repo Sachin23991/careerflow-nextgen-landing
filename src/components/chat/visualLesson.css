@@ -1,0 +1,101 @@
+.lesson {
+  width: 100%;
+  min-width: 0;
+  margin: 14px 0;
+  border: 1px solid var(--chat-line);
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--chat-panel);
+  box-shadow: 0 8px 24px -16px #132c2380;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.lesson :is(header,footer) { display: flex; align-items: center; gap: 10px; padding: 8px 14px; color: var(--chat-action); }
+.lesson h3 { flex: 1; font-weight: 650; }
+.lesson :is(header,footer) button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; }
+.lesson button:disabled { opacity: .38; }
+.lesson button:enabled:hover { background: var(--chat-wash); }
+.lesson footer progress { min-width: 0; flex: 1; height: 5px; accent-color: var(--chat-action); }
+.lesson :is(.lesson-flow,.tree-scroll,.lesson-bars) {
+  padding: 18px 14px;
+  background-color: var(--chat-paper);
+  background-image: radial-gradient(var(--chat-line) .85px, transparent .95px);
+  background-size: 15px 15px;
+  border-block: 1px solid var(--chat-line);
+}
+.lesson-flow { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 6px; }
+.lesson-flow > div { max-width: 100%; display: flex; align-items: center; gap: 6px; }
+.lesson-flow svg { flex-shrink: 0; color: var(--chat-secondary); }
+.lesson-flow button {
+  max-width: 180px;
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: var(--chat-panel);
+  border: 1px solid var(--chat-line);
+  box-shadow: 0 3px 0 var(--chat-line);
+}
+.lesson-flow button[aria-pressed="true"], .lesson-flow button[aria-pressed="true"]:hover {
+  color: var(--chat-action-text);
+  background: var(--chat-action);
+  border-color: var(--chat-action);
+  transform: translateY(-2px);
+}
+.lesson-detail, .tree-result { padding: 16px 18px 5px; }
+.lesson-detail strong { display: block; margin-bottom: 4px; }
+.lesson-bars button { width: 100%; display: grid; grid-template-columns: minmax(0, 30%) 1fr minmax(3em, auto); align-items: center; padding: 8px; gap: 10px; text-align: start; border-radius: 9px; }
+.lesson-bars button[aria-pressed="true"] { background: var(--chat-wash); }
+.lesson-bars strong { text-align: right; }
+.lesson-track { display: block; height: 14px; background: var(--chat-line); border-radius: 5px; }
+.lesson-track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#16755e,#66b790); transform-origin: left; }
+.lesson-bars [aria-pressed="true"] .lesson-track span { background: var(--chat-action); }
+.lesson .tree-scroll { padding: 12px 0; overflow-x: auto; }
+.tree-stage { position: relative; }
+.tree-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tree-stage path { stroke: var(--chat-secondary); stroke-width: 1.5; }
+.tree-stage path.tree-near { stroke-width: 2.5; stroke: var(--chat-action); }
+.tree-stage button {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--chat-line);
+  border-radius: 50%;
+  background: var(--chat-panel);
+  font-size: 14px;
+  font-weight: 650;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 3px 0 var(--chat-line), 0 8px 14px -6px #132d2370;
+}
+.tree-stage button[aria-pressed="true"], .tree-stage button[aria-pressed="true"]:hover {
+  background: var(--chat-action);
+  color: var(--chat-action-text);
+  border-color: var(--chat-action);
+}
+.tree-stage small {
+  position: absolute;
+  bottom: -6px;
+  right: -7px;
+  width: 19px;
+  border-radius: 50%;
+  line-height: 19px;
+  color: #fff;
+  background: #8f5429;
+}
+.tree-result { padding-bottom: 15px; }
+.tree-result p { margin-top: 3px; color: var(--chat-secondary); }
+@media (max-width: 580px) {
+  .lesson-flow { flex-direction: column; align-items: stretch; gap: 3px; }
+  .lesson-flow > div { flex-direction: column; gap: 3px; }
+  .lesson-flow svg { transform: rotate(90deg); }
+  .lesson-flow button { width: 100%; max-width: 100%; padding: 8px 10px; }
+  .lesson-detail { padding-inline: 13px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tree-stage path { transition: d .42s, stroke .3s; }
+  .tree-stage button { transition: left .42s, top .42s, background .3s; }
+  .lesson-flow button { transition: transform .25s, background .25s, color .25s; }
+  .lesson-track span { animation: grow-bar .5s ease-out; }
+  .lesson-detail p, .lesson { animation: lesson-enter .3s ease-out; }
+  @keyframes grow-bar { from { transform: scaleX(0); } }
+  @keyframes lesson-enter { from { opacity: 0; transform: translateY(6px); } }
+}

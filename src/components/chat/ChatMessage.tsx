@@ -1,21 +1,29 @@
-import { lazy, memo, Suspense, useState } from "react";
+import { lazy, memo, Suspense, useMemo, useState } from "react";
+import { lessonFromAnswer, localLesson, visualRequest } from "../../services/visualLesson";
 import { AudioLines, Check, Copy, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import type { Message } from "../../types/chat";
 
 const ReplyMarkdown = lazy(() => import("./ReplyMarkdown"));
+const VisualLesson = lazy(() => import("./VisualLesson"));
 
 export const ChatMessage = memo(function ChatMessage({
-  message,
+  message, previous,
   streaming = false,
   onEdit,
 }: {
   message: Message;
+  previous?: Message;
   streaming?: boolean;
   onEdit?: (message: Message) => void;
 }) {
   const [copied, setCopied] = useState(false);
   const incoming = message.role === "assistant";
+  const preview = useMemo(() => incoming ? undefined : localLesson(message.content), [incoming, message.content]);
+  const lesson = useMemo(() => {
+    if (!incoming || streaming || previous?.role !== "user" || !visualRequest(previous.content) || localLesson(previous.content)) return;
+    return lessonFromAnswer(message.content);
+  }, [incoming, streaming, previous, message.content]);
   const plain = <p className="whitespace-pre-wrap">{message.content}</p>;
   const includesMarkdown = /[#*_`|>\n]/.test(message.content) || message.content.includes("[");
 
@@ -28,13 +36,14 @@ export const ChatMessage = memo(function ChatMessage({
     }
   }
 
-  return (
+  const article = (
     <article className={incoming ? "chat-message chat-message-assistant" : "chat-message chat-message-user"} aria-label={incoming ? "Sancara" : "You"}>
       {incoming && <span className="chat-avatar"><AudioLines size={17} aria-hidden="true" /></span>}
       <div className="chat-message-body">
+        {lesson && <Suspense fallback={null}><VisualLesson lesson={lesson} /></Suspense>}
         <div className="chat-text" dir="auto">
           {incoming && !streaming && includesMarkdown
-            ? <Suspense fallback={plain}><ReplyMarkdown content={message.content} /></Suspense>
+            ? <Suspense fallback={plain}><ReplyMarkdown content={message.content} foldTable={Boolean(lesson)} /></Suspense>
             : plain}
         </div>
         {!streaming && (
@@ -53,4 +62,10 @@ export const ChatMessage = memo(function ChatMessage({
       </div>
     </article>
   );
+  return preview ? (
+    <>
+      {article}
+      <Suspense fallback={null}><VisualLesson lesson={preview} /></Suspense>
+    </>
+  ) : article;
 });

@@ -114,6 +114,14 @@
   .landing-button { width: 100%; }
   .landing-hero-caption { font-size: 10px; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .landing-hero-caption { animation: caption-rise .55s ease-out; }
+  .landing-card { transition: transform .22s ease, box-shadow .22s ease; }
+  .landing-card:is(:hover,:focus-within) { transform: translateY(-4px); box-shadow: 0 12px 26px -18px #153a28a6; }
+  .landing-card a svg { transition: transform .22s ease; }
+  .landing-card a:hover svg { transform: translateX(4px); }
+  @keyframes caption-rise { from { opacity: 0; translate: 0 10px; } }
+}
 @media (prefers-reduced-motion: reduce) {
   .landing *, .landing *::before, .landing *::after { transition: none; }
 }

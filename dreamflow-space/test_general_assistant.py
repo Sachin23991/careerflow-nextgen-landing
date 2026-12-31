@@ -1,3 +1,4 @@
+import asyncio
 import json
 import unittest
 from unittest.mock import patch
@@ -117,6 +118,28 @@ class BackendTests(unittest.IsolatedAsyncioTestCase):
         answer = await self.serve(turn, provider, search_keys=("test-search-key",))
         self.assertIn("https://cses.fi/problemset/task/1629/", answer)
         self.assertNotIn("example.com", answer)
+
+    async def test_slow_or_empty_model_falls_back_before_the_first_visible_chunk(self):
+        for slow in (True, False):
+            async def provider(request):
+                if "/gemini-test:" in request.url.path:
+                    if slow:
+                        await asyncio.sleep(1)
+                    return sse(provider_event(thoughts=["Private"]))
+                return sse(provider_event("First"), provider_event(" second"))
+
+            with patch("general_assistant.FIRST_CHUNK_BUDGET", 0.05):
+                answer = await self.serve(GeneralTurn(message="Teach me"), provider, fallback_model="other")
+                self.assertEqual(answer, "First second")
+
+    async def test_visual_lesson_requests_a_table_without_extra_provider_calls(self):
+        def provider(request):
+            guidance = json.loads(request.content)["systemInstruction"]["parts"][0]["text"]
+            self.assertIn("two-column Markdown table", guidance)
+            return sse(provider_event("|Stage|Effect|\\n|---|---|"))
+
+        answer = await self.serve(GeneralTurn(message="Explain evaporation", visual=True), provider)
+        self.assertIn("|Stage|Effect|", answer)
 
     async def test_falls_back_to_the_spaces_existing_model_when_candidate_is_unavailable(self):
         models = []

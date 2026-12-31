@@ -1,6 +1,7 @@
 /// <reference lib="es2022.intl" />
 import { normalizeCountedReply, requestedListCount } from "./answerQuality.js";
 import { streamBotResponse } from "./counselorService";
+import { localLesson, visualRequest } from "./visualLesson";
 import type { Message } from "../types/chat";
 import { defaults, formats, languages } from "../config/assistant-preferences.js";
 
@@ -9,6 +10,7 @@ type AssistantTurn = {
   message: string;
   history: ReplyContext[];
   voice: boolean;
+  visual: boolean;
   expected_count: number | null;
   questions_only: boolean;
   language?: string;
@@ -35,6 +37,7 @@ function legacyPrompt(turn: AssistantTurn) {
     turn.history.length && "Recent context only:\n" + JSON.stringify(turn.history),
     turn.language && "Write in " + turn.language + " unless requested otherwise.",
     turn.format && "Default response format: " + turn.format + ".",
+    turn.visual && "Give a brief takeaway followed by a two-column Markdown table. For a process use 2–8 rows of stage name and what changes. For comparable nonnegative quantities use label and number with the shared unit in the header. Use only supported values. Follow any explicit format instead.",
     turn.voice && "Infer clear transcription mistakes from context. If something remains ambiguous, answer the other parts first, then ask a focused follow-up.",
     turn.voice && "Lead with a short conversational answer. Put longer details afterward. Keep links and code in the text.",
     turn.expected_count !== null && "Use a numbered list with exactly " + turn.expected_count + " distinct entries for the requested list.",
@@ -81,6 +84,7 @@ export async function streamSancaraReply(
     message: query,
     history: recentContext(history),
     voice,
+    visual: count === null && visualRequest(query) && !localLesson(query) && !wantsOneSentence(query),
     expected_count: count,
     questions_only: onlyList,
     language: preferences.language === "auto" ? undefined : languages[preferences.language],
