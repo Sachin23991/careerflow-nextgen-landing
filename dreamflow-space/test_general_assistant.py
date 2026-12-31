@@ -28,6 +28,14 @@ async def take_text(response):
 
 
 class PromptTests(unittest.TestCase):
+    def test_response_defaults_are_separate_from_the_user_message(self):
+        turn = GeneralTurn(message="Explain recursion.", language="Hindi", format="Summary")
+        payload = generation_payload(turn)
+        guidance = payload["systemInstruction"]["parts"][0]["text"]
+        self.assertIn("Default to Hindi", guidance)
+        self.assertIn("Preferred format is Summary", guidance)
+        self.assertEqual(payload["contents"][-1]["parts"][0]["text"], turn.message)
+
     def test_generic_prompt_keeps_context_and_separates_instructions(self):
         turn = GeneralTurn(
             message="Uh, what about the second concept? Also explain what a warranty is.",

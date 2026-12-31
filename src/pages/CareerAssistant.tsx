@@ -76,7 +76,12 @@ export default function CareerAssistant() {
   }
 
   return (
-    <div className="workspace assistant-page">
+    <div className="workspace assistant-page" onKeyDown={(event) => {
+      if (event.key === "Escape" && historyOpen) {
+        setHistoryOpen(false);
+        document.querySelector<HTMLButtonElement>('[aria-controls="assistant-history"]')?.focus();
+      }
+    }}>
       <MainHeader
         signedIn={Boolean(user)}
         historyOpen={historyOpen}
@@ -87,7 +92,7 @@ export default function CareerAssistant() {
       />
       <div className="assistant-workspace">
         {user && (
-          <div className={historyOpen ? "assistant-history assistant-history-open" : "assistant-history"}>
+          <div id="assistant-history" className={historyOpen ? "assistant-history assistant-history-open" : "assistant-history"}>
             <Suspense fallback={<p className="p-4 text-sm text-muted-foreground" role="status">Loading history…</p>}>
               <HistorySidebar key={user.uid} user={user} currentSessionId={owner === user.uid ? sessionId : null} onSelectSession={selectSession} />
             </Suspense>

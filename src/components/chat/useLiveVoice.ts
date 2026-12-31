@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { createLiveVoiceConversation, type LiveVoicePhase, type VoiceEntry } from "../../services/liveVoiceConversation";
+import { defaultLiveVoice } from "../../config/live-voice.js";
+import {
+  createLiveVoiceConversation, type LiveVoiceMode, type LiveVoicePhase,
+  type PushToTalkState, type VoiceEntry, type VoiceTiming,
+} from "../../services/liveVoiceConversation";
 import type { Message } from "../../types/chat";
 
-type AudioMeter = { node: AnalyserNode; samples: Uint8Array<ArrayBuffer> };
+type AudioMeter = { node: AnalyserNode; source: MediaStreamAudioSourceNode; samples: Uint8Array<ArrayBuffer> };
+type VoiceSettings = { mode: LiveVoiceMode; voice: string };
 type LiveCall = {
   abort: AbortController;
+  settings: VoiceSettings;
   microphone?: MediaStream;
   peer?: RTCPeerConnection;
   protocol?: ReturnType<typeof createLiveVoiceConversation>;
@@ -12,12 +18,15 @@ type LiveCall = {
   input?: AudioMeter;
   output?: AudioMeter;
   blocked: boolean;
+  canTalk: boolean;
+  pushToTalk: PushToTalkState;
   reconnects: number;
   connectedAt?: number;
   timer?: ReturnType<typeof setTimeout>;
 };
 
 interface LiveVoiceOptions {
+  preferences?: { language: string; tone: string };
   speaker: RefObject<HTMLAudioElement>;
   getToken: () => Promise<string>;
   getHistory: () => readonly Pick<Message, "role" | "content">[];
@@ -29,8 +38,9 @@ function meter(context: AudioContext | undefined, stream: MediaStream): AudioMet
   if (!context) return;
   const node = context.createAnalyser();
   node.fftSize = 256;
-  context.createMediaStreamSource(stream).connect(node);
-  return { node, samples: new Uint8Array(node.fftSize) };
+  const source = context.createMediaStreamSource(stream);
+  source.connect(node);
+  return { node, source, samples: new Uint8Array(node.fftSize) };
 }
 
 function closePeer(call: LiveCall) {
@@ -39,16 +49,23 @@ function closePeer(call: LiveCall) {
   call.peer = undefined;
   call.protocol?.end();
   call.protocol = undefined;
+  call.canTalk = false;
+  call.pushToTalk = "idle";
+  call.output?.source.disconnect();
   call.output = undefined;
   peer?.close();
 }
 
-async function clientSecret(options: LiveVoiceOptions, signal: AbortSignal) {
+async function clientSecret(options: LiveVoiceOptions, settings: VoiceSettings, signal: AbortSignal) {
   const idToken = await options.getToken();
   const response = await fetch("/api/voice-session", {
     method: "POST",
     headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json" },
-    body: JSON.stringify({ history: options.getHistory().slice(-8).map(({ role, content }) => ({ role, content: content.slice(0, 1200) })) }),
+    body: JSON.stringify({
+      ...settings,
+      preferences: options.preferences,
+      history: options.getHistory().slice(-8).map(({ role, content }) => ({ role, content: content.slice(0, 1200) })),
+    }),
     signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
   });
   const data = await response.json().catch(() => null);
@@ -68,6 +85,8 @@ export function useLiveVoice(options: LiveVoiceOptions) {
   const [assistantCaption, setAssistantCaption] = useState("");
   const [micMuted, setMicMuted] = useState(false);
   const [speakerMuted, setSpeakerMuted] = useState(false);
+  const [pushToTalk, setPushToTalk] = useState<PushToTalkState>("idle");
+  const [timings, setTimings] = useState<Partial<Record<VoiceTiming, { last: number; count: number }>>>({});
   const micMuteRef = useRef(false);
   const speakerMuteRef = useRef(false);
 
@@ -75,6 +94,23 @@ export function useLiveVoice(options: LiveVoiceOptions) {
     const audio = latest.current.speaker.current;
     if (audio) audio.muted = speakerMuteRef.current || Boolean(call?.blocked);
   }
+
+  function updateMicrophone(call: LiveCall) {
+    const enabled = call.canTalk && !micMuteRef.current &&
+      (call.settings.mode === "automatic" || call.pushToTalk === "recording");
+    call.microphone?.getAudioTracks().forEach((track) => { track.enabled = enabled; });
+  }
+
+  useEffect(() => {
+    const cancel = () => callRef.current?.protocol?.cancelPushToTalk();
+    const cancelWhenHidden = () => { if (document.hidden) cancel(); };
+    window.addEventListener("blur", cancel);
+    document.addEventListener("visibilitychange", cancelWhenHidden);
+    return () => {
+      window.removeEventListener("blur", cancel);
+      document.removeEventListener("visibilitychange", cancelWhenHidden);
+    };
+  }, []);
 
   useEffect(() => () => {
     const call = callRef.current;
@@ -100,6 +136,7 @@ export function useLiveVoice(options: LiveVoiceOptions) {
     setPhase("ready");
     setUserCaption("");
     setAssistantCaption("");
+    setPushToTalk("idle");
   }
 
   function fail(call: LiveCall, message: string) {
@@ -114,6 +151,7 @@ export function useLiveVoice(options: LiveVoiceOptions) {
     if (call.connectedAt && Date.now() - call.connectedAt > 30_000) call.reconnects = 0;
     call.connectedAt = undefined;
     closePeer(call);
+    updateMicrophone(call);
     call.blocked = true;
     updateSpeaker(call);
     if (call.reconnects >= 2) {
@@ -123,6 +161,7 @@ export function useLiveVoice(options: LiveVoiceOptions) {
     call.reconnects++;
     setUserCaption("");
     setAssistantCaption("");
+    setPushToTalk("idle");
     setPhase("reconnecting");
     call.timer = setTimeout(() => void connect(call), 400 * call.reconnects);
   }
@@ -132,7 +171,7 @@ export function useLiveVoice(options: LiveVoiceOptions) {
     let attemptPeer: RTCPeerConnection | undefined;
     try {
       const tokenStarted = Date.now();
-      let secret = await clientSecret(latest.current, signal);
+      let secret = await clientSecret(latest.current, call.settings, signal);
       signal.throwIfAborted();
       if (!call.microphone) {
         const microphone = await navigator.mediaDevices.getUserMedia({
@@ -143,10 +182,13 @@ export function useLiveVoice(options: LiveVoiceOptions) {
           return;
         }
         call.microphone = microphone;
+        for (const track of microphone.getAudioTracks()) {
+          track.addEventListener?.("ended", () => fail(call, "The microphone disconnected. Check your audio input and reconnect."));
+        }
         call.input = meter(call.audioContext, microphone);
       }
-      for (const track of call.microphone.getAudioTracks()) track.enabled = !micMuteRef.current;
-      if (Date.now() - tokenStarted > 45_000) secret = await clientSecret(latest.current, signal);
+      updateMicrophone(call);
+      if (Date.now() - tokenStarted > 45_000) secret = await clientSecret(latest.current, call.settings, signal);
       signal.throwIfAborted();
 
       const peer = new RTCPeerConnection();
@@ -156,7 +198,12 @@ export function useLiveVoice(options: LiveVoiceOptions) {
       const channel = peer.createDataChannel("oai-events");
       for (const track of call.microphone.getAudioTracks()) peer.addTrack(track, call.microphone);
       const protocol = createLiveVoiceConversation({
-        phase: setPhase,
+        phase: (next) => {
+          if (next === "speaking") {
+            setError((previous) => previous.includes("Start audio") ? previous : "");
+          }
+          setPhase(next);
+        },
         caption: (role, text) => (role === "user" ? setUserCaption : setAssistantCaption)(text),
         entry: (entry) => latest.current.onEntry(entry),
         send: (event) => { if (current() && channel.readyState === "open") channel.send(JSON.stringify(event)); },
@@ -165,13 +212,23 @@ export function useLiveVoice(options: LiveVoiceOptions) {
           updateSpeaker(call);
         },
         askSancara: (query, toolSignal) => latest.current.askSancara(query, toolSignal),
-        fail: setError,
-      });
+        fail: (message) => setError((previous) => previous.includes("Start audio") ? previous : message),
+        pushToTalk: (state) => {
+          call.pushToTalk = state;
+          updateMicrophone(call);
+          setPushToTalk(state);
+        },
+        timing: (name, ms) => setTimings((current) => ({
+          ...current, [name]: { last: ms, count: (current[name]?.count ?? 0) + 1 },
+        })),
+      }, call.settings.mode);
       call.protocol = protocol;
       call.timer = setTimeout(() => { if (current()) retry(call); }, 18_000);
       channel.onopen = () => {
         if (!current()) return;
         call.connectedAt = Date.now();
+        call.canTalk = true;
+        updateMicrophone(call);
         clearTimeout(call.timer);
         setError("");
         setPhase("listening");
@@ -191,6 +248,9 @@ export function useLiveVoice(options: LiveVoiceOptions) {
         if (!current()) return;
         if (peer.connectionState === "failed") retry(call);
         if (peer.connectionState === "disconnected") {
+          call.canTalk = false;
+          protocol.cancelPushToTalk();
+          updateMicrophone(call);
           clearTimeout(call.timer);
           setPhase("reconnecting");
           call.timer = setTimeout(() => {
@@ -198,6 +258,8 @@ export function useLiveVoice(options: LiveVoiceOptions) {
           }, 3000);
         }
         if (peer.connectionState === "connected" && channel.readyState === "open") {
+          call.canTalk = true;
+          updateMicrophone(call);
           clearTimeout(call.timer);
           setPhase((previous) => previous === "reconnecting" ? "listening" : previous);
         }
@@ -207,6 +269,7 @@ export function useLiveVoice(options: LiveVoiceOptions) {
         const stream = streams[0] ?? new MediaStream([track]);
         const audio = latest.current.speaker.current;
         if (!audio) return;
+        call.output?.source.disconnect();
         audio.srcObject = stream;
         updateSpeaker(call);
         call.output = meter(call.audioContext, stream);
@@ -240,7 +303,7 @@ export function useLiveVoice(options: LiveVoiceOptions) {
     }
   }
 
-  function start() {
+  function start(settings: VoiceSettings = { mode: "automatic", voice: defaultLiveVoice }) {
     if (callRef.current) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === "undefined") {
       setError("Live voice requires a supported browser on HTTPS or localhost.");
@@ -249,25 +312,46 @@ export function useLiveVoice(options: LiveVoiceOptions) {
     }
     setError("");
     setPhase("connecting");
-    const call: LiveCall = { abort: new AbortController(), reconnects: 0, blocked: false };
+    const call: LiveCall = {
+      abort: new AbortController(), settings, reconnects: 0, blocked: true, canTalk: false, pushToTalk: "idle",
+    };
     callRef.current = call;
-    if (typeof AudioContext !== "undefined") {
-      call.audioContext = new AudioContext();
-      void call.audioContext.resume().catch(() => {});
+    try {
+      if (typeof AudioContext !== "undefined") {
+        call.audioContext = new AudioContext();
+        void call.audioContext.resume().catch(() => {});
+      }
+    } catch {
+      // The visual level meter is optional.
     }
     void connect(call);
   }
 
   return {
-    phase, error, userCaption, assistantCaption, micMuted, speakerMuted, start,
-    restart() {
+    phase, error, userCaption, assistantCaption, micMuted, speakerMuted, pushToTalk, timings, start, end,
+    restart(settings: VoiceSettings) {
       end();
-      start();
+      start(settings);
+    },
+    pressToTalk() {
+      const call = callRef.current;
+      if (call?.canTalk && !micMuteRef.current) call.protocol?.startPushToTalk();
+    },
+    releaseToSend() {
+      callRef.current?.protocol?.releasePushToTalk();
+    },
+    cancelPushToTalk() {
+      callRef.current?.protocol?.cancelPushToTalk();
+    },
+    lostPushToTalkFocus() {
+      callRef.current?.protocol?.lostPushToTalkFocus();
     },
     toggleMic() {
       micMuteRef.current = !micMuteRef.current;
       setMicMuted(micMuteRef.current);
-      callRef.current?.microphone?.getAudioTracks().forEach((track) => { track.enabled = !micMuteRef.current; });
+      const call = callRef.current;
+      if (micMuteRef.current) call?.protocol?.cancelPushToTalk();
+      if (call) updateMicrophone(call);
     },
     toggleSpeaker() {
       speakerMuteRef.current = !speakerMuteRef.current;

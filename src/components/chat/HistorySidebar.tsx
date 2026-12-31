@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { User } from "firebase/auth";
-import { collection, doc, getDocs, onSnapshot, orderBy, query, updateDoc, writeBatch } from "firebase/firestore";
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, updateDoc, writeBatch } from "firebase/firestore";
+import { Check, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { db } from "../../firebase";
 
@@ -25,18 +25,24 @@ export function HistorySidebar({ user, currentSessionId, onSelectSession }: Hist
   const [working, setWorking] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const uid = user.uid;
+  const [search, setSearch] = useState("");
+  const [pageSize, setPageSize] = useState(40);
+  const [hasMore, setHasMore] = useState(false);
+  const term = search.trim().toLocaleLowerCase();
+  const matches = term ? sessions.filter((session) => session.title.toLocaleLowerCase().includes(term)) : sessions;
 
   useEffect(() => onSnapshot(
-    query(collection(db, "users", uid, "sessions"), orderBy("createdAt", "desc")),
+    query(collection(db, "users", uid, "sessions"), orderBy("createdAt", "desc"), limit(pageSize + 1)),
     (snapshot) => {
-      setSessions(snapshot.docs.map((entry) => {
+      setHasMore(snapshot.size > pageSize);
+      setSessions(snapshot.docs.slice(0, pageSize).map((entry) => {
         const title = entry.data().title;
         return { id: entry.id, title: typeof title === "string" && title.trim() ? title : "Untitled chat" };
       }));
       setState("ready");
     },
     () => setState("error"),
-  ), [uid, attempt]);
+  ), [uid, attempt, pageSize]);
 
   async function rename(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -79,6 +85,11 @@ export function HistorySidebar({ user, currentSessionId, onSelectSession }: Hist
         <h2>History</h2>
         <button type="button" onClick={() => onSelectSession(null)}><Plus size={16} aria-hidden="true" /> New chat</button>
       </div>
+      <label className="history-search">
+        <Search size={16} aria-hidden="true" />
+        <input type="search" placeholder="Search chats" aria-label="Search chat titles" value={search}
+          onChange={(event) => setSearch(event.target.value)} />
+      </label>
       {state === "loading" && <p role="status">Loading history…</p>}
       {state === "error" && (
         <p role="status">Could not load saved chats. <button type="button" onClick={() => {
@@ -88,7 +99,7 @@ export function HistorySidebar({ user, currentSessionId, onSelectSession }: Hist
       )}
       {state === "ready" && !sessions.length && <p>Saved conversations appear here.</p>}
       <ul>
-        {sessions.map((session) => (
+        {matches.map((session) => (
           <li key={session.id}>
             {deleteId === session.id ? (
               <div className="chat-history-confirm">
@@ -120,6 +131,12 @@ export function HistorySidebar({ user, currentSessionId, onSelectSession }: Hist
           </li>
         ))}
       </ul>
+      {state === "ready" && sessions.length > 0 && !matches.length && (
+        <p role="status">{hasMore ? "No matches in loaded chats." : "No matching chats."}</p>
+      )}
+      {hasMore && state === "ready" && (
+        <button type="button" className="text-sm" onClick={() => setPageSize((size) => size + 40)}>Load older chats</button>
+      )}
     </aside>
   );
 }

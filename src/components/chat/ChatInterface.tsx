@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AudioLines, ChevronDown, Mic, MicOff, Square, Volume2, VolumeX } from "lucide-react";
+import { ChevronDown, Mic, MicOff, Volume2, VolumeX, WifiOff } from "lucide-react";
+import { defaults } from "../../config/assistant-preferences.js";
+import { SancaraMark } from "./SancaraMark";
 import { ChatInput } from "./ChatInput";
 import { ChatMessage } from "./ChatMessage";
 import { useTeacherSession } from "./useTeacherSession";
@@ -20,11 +22,6 @@ const voiceStatus = {
   paused: "Microphone paused",
 };
 
-const prompts = [
-  "Practice an interview with me",
-  "Help me improve a resume bullet",
-  "How can I plan a career change?",
-];
 
 const makeId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(16).padStart(8, "0")).join("");
 
@@ -53,7 +50,19 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
   const request = useRef<AbortController | null>(null);
   const voiceWrites = useRef(Promise.resolve());
   const voiceToolSession = useRef<string>();
-  const voice = useTeacherSession();
+  const [preferences, setPreferences] = useState(defaults);
+  const [offline, setOffline] = useState(!navigator.onLine);
+  const [loadingHistory, setLoadingHistory] = useState(Boolean(owner && sessionId));
+  const voice = useTeacherSession(preferences);
+  useEffect(() => {
+    const update = () => setOffline(!navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
   const voiceActive = voice.phase !== "idle";
   const mounted = useRef(false);
 
@@ -71,9 +80,17 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
     if (!owner || !sessionId) return;
     let closed = false;
     let unsubscribe: (() => void) | undefined;
-    const historyFailed = () => { if (!closed) setHistoryError("Saved history is unavailable for this conversation."); };
+    const historyFailed = () => {
+      if (closed) return;
+      setLoadingHistory(false);
+      setHistoryError("Saved history is unavailable for this conversation.");
+    };
     void import("./chatCloud").then((cloud) => {
-      if (!closed) unsubscribe = cloud.watchMessages(owner, sessionId, setSaved, historyFailed);
+      if (!closed) unsubscribe = cloud.watchMessages(owner, sessionId, (entries) => {
+        if (closed) return;
+        setSaved(entries);
+        setLoadingHistory(false);
+      }, historyFailed);
     }).catch(historyFailed);
     return () => {
       closed = true;
@@ -127,7 +144,7 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
   async function askSancara(query: string, signal: AbortSignal) {
     let answer = "";
     const toolSession = voiceToolSession.current ??= makeId();
-    await streamSancaraReply(query, toolSession, (chunk) => { answer += chunk; }, { signal, history: history.current });
+    await streamSancaraReply(query, toolSession, (chunk) => { answer += chunk; }, { signal, history: history.current, preferences });
     signal.throwIfAborted();
     if (answer.trim()) addLiveEntry({ role: "assistant", content: answer.trim(), timestamp: new Date() });
     return answer;
@@ -171,32 +188,45 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
     let answer = "";
     let paint: ReturnType<typeof setTimeout> | undefined;
     let failed = false;
+    const started = performance.now();
+    const measure = (label: string) => {
+      performance.measure?.("sancara.chat." + label, { start: started, end: performance.now() });
+    };
     try {
       await streamSancaraReply(text, id, (chunk) => {
         if (!active()) return;
+        if (!answer && chunk) measure("first-chunk");
         answer += chunk;
         options?.onReply(chunk);
         paint ??= setTimeout(() => {
           paint = undefined;
           if (active()) setDraft({ ...reply, content: answer });
         }, 55);
-      }, { signal: controller.signal, voice: Boolean(options), history: priorMessages });
+      }, { signal: controller.signal, voice: Boolean(options), history: priorMessages, preferences });
+      if (!answer.trim()) throw new Error("Empty response");
     } catch (error) {
       if (active()) {
         failed = true;
-        setChatError(error instanceof AnswerFormatError
-          ? error.message
-          : answer.trim() ? "The reply stopped early. You can retry." : "Sancara could not reply. Try again.");
+        const reason = error instanceof Error ? error : null;
+        let detail = "Sancara couldn’t connect. Check your connection and retry.";
+        if (error instanceof AnswerFormatError) detail = error.message;
+        else if (reason?.message.includes("HTTP 429")) detail = "Too many requests. Wait a moment before retrying.";
+        else if (reason?.message.includes("HTTP 5")) detail = "Sancara is temporarily unavailable. Try again shortly.";
+        else if (reason?.message.includes("HTTP 4")) detail = "The request was declined. Check your message and try again.";
+        else if (reason?.message.includes("too long")) detail = "The reply timed out. Try again or split your question into parts.";
+        else if (answer.trim()) detail = "The reply stopped early. Retry to get the full answer.";
+        setChatError(detail);
         setFailure(input);
         if (options) throw error;
       }
     } finally {
       options?.signal.removeEventListener("abort", cancel);
       clearTimeout(paint);
+      measure(controller.signal.aborted ? "cancelled" : failed ? "failed" : "complete");
       const content = answer.trim();
       if (request.current === controller) {
         request.current = null;
-        if (content) setLocal((previous) => [...previous, { ...reply, content }]);
+        if (content && !failed) setLocal((previous) => [...previous, { ...reply, content }]);
         setBusy(false);
         setDraft(null);
       }
@@ -206,25 +236,24 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
     }
   }
 
+  const welcome = !sessionId && !messages.length && !voiceActive;
+  const last = messages.at(-1);
+
   return (
-    <div className="chat-layout" onFocusCapture={onEngage}>
-      <div ref={viewport} className="chat-viewport" onScroll={setScrollPosition} role="region" aria-label="Conversation">
+    <div className="chat-layout" data-welcome={welcome || undefined} onFocusCapture={onEngage}>
+      <div className="sr-only" role="status">{!busy && last?.role === "assistant" ? "Sancara replied. " + last.content : ""}</div>
+      <div ref={viewport} className="chat-viewport" onScroll={setScrollPosition} role="region" aria-label="Conversation" tabIndex={welcome ? -1 : 0}>
         <div className="chat-content">
-          {!sessionId && !messages.length && (
+          {loadingHistory && <p className="chat-wait" role="status"><span />Loading conversation…</p>}
+          {welcome && (
             <div className="chat-start">
-              <AudioLines size={29} aria-hidden="true" />
-              <h1>What would you like to work on?</h1>
-              <p>Practice an interview, improve your resume, or talk through your next move.</p>
-              <div className="chat-prompts">
-                {prompts.map((prompt) => (
-                  <button type="button" key={prompt} disabled={busy || voiceActive} onClick={() => void sendMessage(prompt)}>{prompt}</button>
-                ))}
-              </div>
+              <SancaraMark />
+              <h1>How can I <em>help</em> today?</h1>
             </div>
           )}
           {messages.map((message) => <ChatMessage key={message.id} message={message} onEdit={busy || voiceActive ? undefined : setEditing} />)}
           {draft && <ChatMessage message={draft} streaming />}
-          {busy && !draft && <p role="status" className="chat-wait">Sancara is preparing a reply…</p>}
+          {busy && !draft && <p role="status" className="chat-wait"><span />Sancara is preparing a reply…</p>}
         </div>
       </div>
 
@@ -234,11 +263,12 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
             <ChevronDown size={16} aria-hidden="true" /> Jump to latest
           </Button>
         )}
+        {offline && <p role="status" className="chat-offline"><WifiOff size={16} /> Offline. You can draft a message and send it when you reconnect.</p>}
         {(historyError || chatError || voice.error) && (
           <div className="chat-alert">
             {historyError && <p role="status">{historyError}</p>}
             {(chatError || voice.error) && <p role="alert">{voice.error || chatError}</p>}
-            {!voiceActive && failure && !busy && <button type="button" onClick={() => void sendMessage(failure.content, undefined, failure)}>Retry reply</button>}
+            {!voiceActive && failure && !busy && <button type="button" disabled={offline} onClick={() => void sendMessage(failure.content, undefined, failure)}>Retry reply</button>}
           </div>
         )}
 
@@ -269,23 +299,19 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
             </div>
           </section>
         ) : (
-          <div className="chat-composer-row">
-            <ChatInput onSend={(text) => void sendMessage(text)} disabled={busy} key={editing?.id} initialValue={editing?.content} isEditing={Boolean(editing)} />
-            {busy ? (
-              <Button type="button" variant="outline" onClick={() => request.current?.abort()}><Square size={16} aria-hidden="true" />Stop reply</Button>
-            ) : (
-              <Button type="button" variant="outline" onClick={() => {
-                onEngage();
-                setLiveVoiceOpen(true);
-              }}><Mic size={16} aria-hidden="true" />Start voice conversation</Button>
-            )}
-          </div>
+          <ChatInput onSend={(text) => void sendMessage(text)} disabled={busy} key={editing?.id}
+            initialValue={editing?.content} isEditing={Boolean(editing)} offline={offline || loadingHistory} welcome={welcome}
+            preferences={preferences} onPreferences={setPreferences} onStop={() => request.current?.abort()}
+            onVoice={() => {
+              onEngage();
+              setLiveVoiceOpen(true);
+            }} />
         )}
-        <p className="chat-disclaimer">Sancara can make mistakes. Check important information.</p>
       </div>
+      <p className="chat-disclaimer">Sancara can make mistakes. Check important information.</p>
       {liveVoiceOpen && (
         <Suspense fallback={<p role="status" className="chat-wait">Opening voice…</p>}>
-          <LiveVoiceDialog getToken={getVoiceToken} getHistory={() => history.current}
+          <LiveVoiceDialog preferences={preferences} getToken={getVoiceToken} getHistory={() => history.current}
             onEntry={addLiveEntry} askSancara={askSancara}
             onClose={() => setLiveVoiceOpen(false)} onDeviceVoice={startDeviceVoice} />
         </Suspense>

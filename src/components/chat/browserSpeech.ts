@@ -18,7 +18,7 @@ export interface BrowserSpeechRecognition {
   abort(): void;
 }
 
-export function createRecognition(): BrowserSpeechRecognition | null {
+export function createRecognition(language = "auto"): BrowserSpeechRecognition | null {
   const browser = window as Window & {
     SpeechRecognition?: new () => BrowserSpeechRecognition;
     webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
@@ -26,7 +26,7 @@ export function createRecognition(): BrowserSpeechRecognition | null {
   const Recognition = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
   if (!Recognition) return null;
   const recognition = new Recognition();
-  recognition.lang = navigator.language || "en-US";
+  recognition.lang = language === "auto" ? navigator.language || "en-US" : language;
   recognition.continuous = true;
   recognition.interimResults = true;
   return recognition;

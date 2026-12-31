@@ -32,7 +32,7 @@ export const ChatMessage = memo(function ChatMessage({
     <article className={incoming ? "chat-message chat-message-assistant" : "chat-message chat-message-user"} aria-label={incoming ? "Sancara" : "You"}>
       {incoming && <span className="chat-avatar"><AudioLines size={17} aria-hidden="true" /></span>}
       <div className="chat-message-body">
-        <div className="chat-text">
+        <div className="chat-text" dir="auto">
           {incoming && !streaming && includesMarkdown
             ? <Suspense fallback={plain}><ReplyMarkdown content={message.content} /></Suspense>
             : plain}

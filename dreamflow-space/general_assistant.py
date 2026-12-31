@@ -39,6 +39,8 @@ class GeneralTurn(BaseModel):
     message: str = Field(min_length=1, max_length=32000)
     history: list[ConversationMessage] = Field(default_factory=list, max_length=10)
     voice: bool = False
+    language: Optional[Literal["English", "Hindi", "Bengali", "Tamil", "Telugu", "Marathi", "Spanish", "French", "German", "Arabic", "Japanese"]] = None
+    format: Optional[Literal["Summary", "Bullet points", "Step by step"]] = None
     expected_count: Optional[int] = Field(default=None, ge=1, le=50)
     questions_only: bool = False
     draft: Optional[str] = Field(default=None, max_length=8000)
@@ -89,6 +91,10 @@ def conversation(turn: GeneralTurn) -> list[dict]:
 
 def generation_payload(turn: GeneralTurn, *, research_requested=False, sources=()) -> dict:
     guidance = [system_prompt()]
+    if turn.language:
+        guidance.append(f"Default to {turn.language} unless the latest request specifies another language.")
+    if turn.format and turn.expected_count is None:
+        guidance.append(f"Preferred format is {turn.format}. An explicit request from the user takes priority.")
     if turn.voice:
         guidance.append("Start with a short spoken answer or useful next step. Put longer detail after it. Keep code and citations in the text.")
     if turn.expected_count is not None:

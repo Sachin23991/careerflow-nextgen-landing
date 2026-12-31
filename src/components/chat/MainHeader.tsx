@@ -22,7 +22,7 @@ export function MainHeader({
     <WorkspaceHeader actions={(
       <>
         {signedIn && (
-          <Button type="button" variant="ghost" size="icon" className="md:hidden" aria-label="Chat history" aria-expanded={historyOpen} onClick={onToggleHistory}>
+          <Button type="button" variant="ghost" size="icon" className="md:hidden" aria-label="Chat history" aria-controls="assistant-history" aria-expanded={historyOpen} onClick={onToggleHistory}>
             <History size={18} aria-hidden="true" />
           </Button>
         )}

@@ -1,20 +1,34 @@
-import "./chat.css";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowUp, Mic, MicOff, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
+import { ArrowUp, AudioLines, ChevronDown, Code2, GraduationCap, Lightbulb, Mic, MicOff, PenLine, SlidersHorizontal, Square, X } from "lucide-react";
 import { createRecognition, microphoneError, type BrowserSpeechRecognition } from "./browserSpeech";
+import { formats, languages } from "../../config/assistant-preferences.js";
+import { ResponseSettings, type Preferences } from "./ResponseSettings";
+
+const starters = [
+  { icon: GraduationCap, title: "Learn", text: "Teach me a new concept using a worked example. The topic is " },
+  { icon: PenLine, title: "Write", text: "Help me rewrite this for clarity and impact. Here’s my draft: " },
+  { icon: Code2, title: "Code", text: "Help me debug this code. Explain what’s going wrong and how to fix it.\n" },
+  { icon: Lightbulb, title: "Brainstorm", text: "Brainstorm five creative ideas for " },
+];
 
 interface ChatInputProps {
   onSend: (message: string) => void;
-  disabled?: boolean;
+  disabled: boolean;
   initialValue?: string;
-  isEditing?: boolean;
+  isEditing: boolean;
+  welcome: boolean;
+  offline: boolean;
+  preferences: Preferences;
+  onPreferences: (value: Preferences) => void;
+  onVoice: () => void;
+  onStop: () => void;
 }
 
-export function ChatInput({ onSend, disabled = false, initialValue = "", isEditing = false }: ChatInputProps) {
+export function ChatInput({
+  onSend, disabled, initialValue = "", isEditing, welcome, offline, preferences, onPreferences, onVoice, onStop,
+}: ChatInputProps) {
   const [message, setMessage] = useState(initialValue);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [micError, setMicError] = useState("");
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -42,7 +56,7 @@ export function ChatInput({ onSend, disabled = false, initialValue = "", isEditi
       mic.current.stop();
       return;
     }
-    const current = createRecognition();
+    const current = createRecognition(preferences.language);
     if (!current || !window.isSecureContext) {
       setMicError(window.isSecureContext ? microphoneError() : "Use HTTPS or localhost for microphone access.");
       return;
@@ -83,7 +97,7 @@ export function ChatInput({ onSend, disabled = false, initialValue = "", isEditi
   }
 
   function send() {
-    if (!message.trim() || disabled || mic.current) return;
+    if (!message.trim() || disabled || mic.current || offline || tooLong) return;
     onSend(message.trim());
     setMessage("");
   }
@@ -95,44 +109,63 @@ export function ChatInput({ onSend, disabled = false, initialValue = "", isEditi
     }
   }
 
+  const tooLong = message.trim().length > 32_000;
+  const selected = [
+    preferences.language !== "auto" && languages[preferences.language],
+    preferences.format !== "auto" && formats[preferences.format],
+  ].filter(Boolean).join(" · ");
+
   return (
-    <div>
-      {isEditing && <p className="mb-2 text-sm text-muted-foreground">Edit and send your message again</p>}
-      <div className={cn(
-        "flex items-end gap-1 rounded-2xl border-2 bg-card p-2 shadow-sm transition-colors focus-within:border-primary",
-        recording && "border-destructive/50",
-      )}>
-        <Textarea
-          ref={textarea}
-          aria-label="Message Sancara"
-          value={message}
-          onChange={(event) => setMessage(event.target.value)}
-          onKeyDown={onKeyDown}
-          placeholder={recording ? "Listening…" : "Ask about your career…"}
-          disabled={disabled}
-          readOnly={recording}
-          autoFocus={isEditing}
-          rows={1}
-          className="min-h-[42px] min-w-0 flex-1 resize-none border-0 bg-transparent text-base shadow-none focus-visible:ring-0"
-        />
-        {message && !recording && (
-          <Button type="button" variant="ghost" size="icon" aria-label="Clear message" onClick={() => {
-            setMessage("");
-            textarea.current?.focus();
-          }}>
-            <X className="h-4 w-4" />
-          </Button>
-        )}
-        <Button type="button" variant="ghost" size="icon" onClick={toggleDictation} disabled={disabled} aria-label={recording ? "Stop dictation" : "Dictate message"} aria-pressed={recording}>
-          {recording ? <MicOff className="h-5 w-5 text-destructive" /> : <Mic className="h-5 w-5" />}
-        </Button>
-        <Button type="button" size="icon" onClick={send} disabled={!message.trim() || disabled || recording} aria-label="Send message">
-          <ArrowUp className="h-5 w-5" />
-        </Button>
+    <>
+      {isEditing && <p className="chat-alert" role="status">Edit your message and send it again.</p>}
+      <div className="chat-input" data-recording={recording || undefined}>
+        <textarea ref={textarea} aria-label="Message Sancara" dir="auto" value={message}
+          onChange={(event) => setMessage(event.target.value)} onKeyDown={onKeyDown}
+          placeholder={recording ? "Listening…" : "Ask Sancara anything…"}
+          readOnly={recording} autoFocus={isEditing} rows={1} />
+        <div className="chat-tools">
+          <button type="button" className="chat-customize" aria-label="Customize responses"
+            aria-haspopup="dialog" onClick={() => setSettingsOpen(true)} disabled={recording}>
+            <SlidersHorizontal size={16} /><span>{selected || "Customize"}</span><ChevronDown size={14} />
+          </button>
+          {message && !recording && (
+            <button type="button" aria-label="Clear message" onClick={() => {
+              setMessage("");
+              textarea.current?.focus();
+            }}><X size={17} /></button>
+          )}
+          <button type="button" onClick={toggleDictation} disabled={disabled || (offline && !recording)}
+            aria-label={recording ? "Stop dictation" : "Dictate message"} aria-pressed={recording}
+            title={recording ? "Stop dictation" : "Dictate message"}>
+            {recording ? <MicOff size={20} /> : <Mic size={20} />}
+          </button>
+          {disabled ? (
+            <button type="button" className="chat-primary" onClick={onStop} aria-label="Stop reply"><Square size={15} fill="currentColor" /></button>
+          ) : message.trim() || recording ? (
+            <button type="button" className="chat-primary" onClick={send} disabled={recording || offline || tooLong}
+              aria-label="Send message"><ArrowUp size={21} /></button>
+          ) : (
+            <button type="button" className="chat-primary chat-speak" disabled={offline} aria-label="Start voice conversation" onClick={onVoice}>
+              <AudioLines size={19} /> Voice
+            </button>
+          )}
+        </div>
       </div>
-      {recording && <p role="status" className="mt-2 text-sm text-muted-foreground">Listening for dictation</p>}
-      {micError && <p role="alert" className="mt-2 text-sm text-destructive">{micError}</p>}
-    </div>
+      {recording && <p className="chat-alert" role="status">Listening for dictation</p>}
+      {micError && <p className="chat-alert" role="alert">{micError}</p>}
+      {tooLong && <p className="chat-alert" role="alert">Please shorten your message to 32,000 characters or fewer.</p>}
+      {welcome && (
+        <div className="chat-prompts" style={{ visibility: message || recording ? "hidden" : "visible" }}>
+          {starters.map(({ icon: Icon, title, text }) => (
+            <button key={title} type="button" onClick={() => {
+              setMessage(text);
+              textarea.current?.focus();
+            }}><Icon size={17} aria-hidden="true" />{title}</button>
+          ))}
+        </div>
+      )}
+      {settingsOpen && <ResponseSettings preferences={preferences} onChange={onPreferences} onClose={() => setSettingsOpen(false)} />}
+    </>
   );
 }
 

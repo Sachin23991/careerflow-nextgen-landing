@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatInterface } from "@/components/chat/ChatInterface";
@@ -13,7 +13,7 @@ const coachingRequest = "Give me exactly three actionable tips for a junior QA i
 const sourcedFollowUp = "give me some practicve question from mutliple webpagfes regarding this topic";
 const generatedQuestions = Array.from({ length: 10 }, (_, index) => (index + 1) + ". How would you handle case " + (index + 1) + "?").join("\n");
 
-beforeEach(() => provider.mockReset());
+beforeEach(() => { provider.mockReset(); });
 afterEach(cleanup);
 
 function mockReply(...chunks: string[]) {
@@ -133,6 +133,58 @@ describe("Sancara answer quality", () => {
     expect(provider.mock.calls[0][3]?.assistant).toMatchObject({ history, expected_count: null });
   });
 
+  it("preserves a draft offline and forwards preferences once the user sends", async () => {
+    mockReply("Respuesta");
+    const user = userEvent.setup();
+    render(<ChatInterface owner={null} sessionId={null} onEngage={vi.fn()} onNewSessionStarted={vi.fn()} onMessagesChange={vi.fn()} />);
+    const input = screen.getByRole("textbox", { name: "Message Sancara" });
+    await user.type(input, "Explain recursion.");
+    const online = vi.spyOn(navigator, "onLine", "get");
+    try {
+      online.mockReturnValue(false);
+      act(() => { window.dispatchEvent(new Event("offline")); });
+      expect(await screen.findByText(/Offline\./)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
+      expect(input).toHaveValue("Explain recursion.");
+      expect(provider).not.toHaveBeenCalled();
+      online.mockReturnValue(true);
+      act(() => { window.dispatchEvent(new Event("online")); });
+      await user.click(screen.getByRole("button", { name: "Customize responses" }));
+      await user.selectOptions(screen.getByLabelText("Reply & speech language"), "es-ES");
+      await user.selectOptions(screen.getByLabelText("Written answers"), "bullets");
+      await user.click(screen.getByRole("button", { name: "Done" }));
+      await user.click(screen.getByRole("button", { name: "Send message" }));
+      expect(provider.mock.calls[0][3]?.assistant).toMatchObject({ message: "Explain recursion.", language: "Spanish", format: "Bullet points" });
+      expect(provider.mock.calls[0][0]).toContain("Write in Spanish");
+    } finally {
+      online.mockRestore();
+    }
+  }, 15000);
+
+  it("isolates context and cancellation across concurrent chats", async () => {
+    const controllers = Array.from({ length: 40 }, () => new AbortController());
+    provider.mockImplementation(async (_query, id, onChunk, options) => {
+      await Promise.resolve();
+      options?.signal?.throwIfAborted();
+      const turn = options?.assistant as { history: { content: string }[] };
+      onChunk(id + " " + turn.history[0].content);
+    });
+    const requests = controllers.map(async (controller, index) => {
+      let result = "";
+      await streamSancaraReply("Continue.", "chat-" + index, (chunk) => { result += chunk; }, {
+        history: [{ role: "user", content: "topic-" + index }],
+        signal: controller.signal,
+      });
+      return result;
+    });
+    controllers[3].abort();
+    const results = await Promise.allSettled(requests);
+    results.forEach((result, index) => {
+      if (index === 3) expect(result.status).toBe("rejected");
+      else expect(result).toEqual({ status: "fulfilled", value: "chat-" + index + " topic-" + index });
+    });
+  });
+
   it("holds back an incomplete provider list and publishes only a validated repair", async () => {
     mockReply("1. Pick an example.\n", "2. Explain your process.");
     mockReply("- Pick an example.\n- Explain your process.\n- Review what you learned.");
@@ -150,6 +202,17 @@ describe("Sancara answer quality", () => {
     const onChunk = vi.fn();
     await expect(streamSancaraReply(coachingRequest, "interview", onChunk)).rejects.toBeInstanceOf(AnswerFormatError);
     expect(onChunk).not.toHaveBeenCalled();
+  });
+
+  it("honors a one-sentence request across chunks and preserves multi-part instructions", async () => {
+    const first = "बाइनरी सर्च हर चरण में खोज क्षेत्र को आधा कर देता है।";
+    mockReply(first.slice(0, 14), first.slice(14) + " More details.\n\n---\n**Sources:**\n[Link](https://example.com)");
+    const output = vi.fn();
+    await streamSancaraReply("Explain binary search in exactly one sentence.", "short", output);
+    expect(output).toHaveBeenCalledExactlyOnceWith(first);
+    mockReply("A sentence about sorting. ", "Another about searching.");
+    await streamSancaraReply("Explain sorting in one sentence, then explain searching.", "multiple", output);
+    expect(output).toHaveBeenLastCalledWith("Another about searching.");
   });
 
   it("keeps ordinary replies streaming and honors cancellation before any response", async () => {

@@ -8,6 +8,7 @@ import { createVoiceSessionHandler } from "../../server/voice-session.js";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 function voiceEvents() {
@@ -16,9 +17,11 @@ function voiceEvents() {
     caption: vi.fn(),
     entry: vi.fn(),
     blockAudio: vi.fn(),
-    send: vi.fn(),
+    send: vi.fn<(event: { type: string }) => void>(),
     askSancara: vi.fn(async (_query: string, _signal: AbortSignal) => "Linked practice problems"),
     fail: vi.fn(),
+    pushToTalk: vi.fn(),
+    timing: vi.fn(),
   };
 }
 
@@ -36,6 +39,7 @@ describe("WebRTC live voice turns", () => {
     session.receive({ type: "input_audio_buffer.speech_stopped" });
     session.receive({ type: "conversation.item.input_audio_transcription.completed", item_id: "question", transcript: "Why use DFS?" });
     startReply(session, "answer", "Work through one edge.");
+    expect(events.timing).toHaveBeenCalledWith("end-of-turn-to-playout", expect.any(Number));
     session.receive({ type: "response.done", response: { id: "answer", status: "completed" } });
     expect(events.entry).toHaveBeenCalledTimes(1);
     expect(events.phase).toHaveBeenLastCalledWith("speaking");
@@ -50,6 +54,7 @@ describe("WebRTC live voice turns", () => {
     startReply(session, "old", "This part was queued.");
     session.receive({ type: "input_audio_buffer.speech_started", item_id: "interruption" });
     expect(events.blockAudio).toHaveBeenLastCalledWith(true);
+    expect(events.timing).toHaveBeenCalledWith("interruption-to-local-mute", expect.any(Number));
     session.receive({ type: "response.done", response: { id: "old", status: "cancelled" } });
     session.receive({ type: "output_audio_buffer.cleared", response_id: "old" });
     session.receive({ type: "output_audio_buffer.stopped", response_id: "old" });
@@ -70,6 +75,73 @@ describe("WebRTC live voice turns", () => {
       [{ type: "output_audio_buffer.clear" }],
     ]);
     expect(events.blockAudio).toHaveBeenLastCalledWith(true);
+  });
+
+  it("opens push-to-talk after buffer clear, then answers only after the released audio is committed", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const events = voiceEvents();
+    const session = createLiveVoiceConversation(events, "push-to-talk");
+    startReply(session, "old", "Queued speech");
+    session.startPushToTalk();
+    expect(events.blockAudio).toHaveBeenLastCalledWith(true);
+    expect(events.send.mock.calls.map(([event]) => event.type)).toEqual([
+      "input_audio_buffer.clear", "response.cancel", "output_audio_buffer.clear",
+    ]);
+    expect(events.pushToTalk).toHaveBeenLastCalledWith("opening");
+    session.receive({ type: "input_audio_buffer.cleared" });
+    expect(events.pushToTalk).toHaveBeenLastCalledWith("recording");
+    vi.advanceTimersByTime(500);
+    session.releasePushToTalk();
+    session.lostPushToTalkFocus();
+    expect(events.pushToTalk).toHaveBeenLastCalledWith("draining");
+    vi.advanceTimersByTime(80);
+    expect(events.pushToTalk).toHaveBeenLastCalledWith("committing");
+    expect(events.send).toHaveBeenLastCalledWith({ type: "input_audio_buffer.commit" });
+    session.startPushToTalk();
+    session.receive({ type: "input_audio_buffer.committed", item_id: "new" });
+    expect(events.pushToTalk).toHaveBeenLastCalledWith("idle");
+    expect(events.send).toHaveBeenLastCalledWith({ type: "response.create" });
+    session.receive({ type: "response.done", response: { id: "old", status: "cancelled" } });
+    session.receive({ type: "output_audio_buffer.started", response_id: "old" });
+    expect(events.blockAudio).toHaveBeenLastCalledWith(true);
+    startReply(session, "new-answer", "New reply");
+    expect(events.blockAudio).toHaveBeenLastCalledWith(false);
+    expect(events.timing).toHaveBeenCalledWith("end-of-turn-to-playout", 80);
+    session.end();
+  });
+
+  it("discards a short hold and a cancelled capture without sending a turn", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const events = voiceEvents();
+    const session = createLiveVoiceConversation(events, "push-to-talk");
+    session.startPushToTalk();
+    session.releasePushToTalk();
+    session.startPushToTalk();
+    session.receive({ type: "input_audio_buffer.cleared" });
+    expect(events.pushToTalk).toHaveBeenLastCalledWith("opening");
+    session.receive({ type: "input_audio_buffer.cleared" });
+    session.releasePushToTalk();
+    expect(events.pushToTalk).toHaveBeenLastCalledWith("idle");
+    session.startPushToTalk();
+    session.receive({ type: "input_audio_buffer.cleared" });
+    vi.advanceTimersByTime(500);
+    session.cancelPushToTalk();
+    session.releasePushToTalk();
+    vi.advanceTimersByTime(5000);
+    expect(events.send.mock.calls).toEqual(Array.from({ length: 3 }, () => [{ type: "input_audio_buffer.clear" }]));
+    expect(events.fail).not.toHaveBeenCalled();
+    session.end();
+  });
+
+  it("offers recovery when the provider leaves a turn waiting for audio", () => {
+    vi.useFakeTimers();
+    const events = voiceEvents();
+    const session = createLiveVoiceConversation(events);
+    session.receive({ type: "input_audio_buffer.speech_started" });
+    session.receive({ type: "input_audio_buffer.speech_stopped" });
+    vi.advanceTimersByTime(12_000);
+    expect(events.fail).toHaveBeenCalledWith(expect.stringContaining("reconnect"));
+    session.end();
   });
 
   function delegate(session: ReturnType<typeof createLiveVoiceConversation>) {
@@ -165,6 +237,17 @@ describe("voice session credentials", () => {
     expect(upstream).toHaveBeenCalledTimes(1);
   });
 
+  it("lets a signed-in caller select a supported voice and manual turn-taking", async () => {
+    const upstream = vi.fn()
+      .mockResolvedValueOnce(Response.json({ users: [{ localId: "verified-account" }] }))
+      .mockResolvedValueOnce(Response.json({ value: "short-lived-browser-token" }));
+    const handler = createVoiceSessionHandler({ OPENAI_API_KEY: "server-only-key" }, upstream);
+    expect((await runSession(handler, request(fakeIdToken(), { mode: "push-to-talk", voice: "cedar" }))).status).toBe(200);
+    const { session } = JSON.parse(upstream.mock.calls[1][1].body);
+    expect(session.audio.input.turn_detection).toBeNull();
+    expect(session.audio.output.voice).toBe("cedar");
+  });
+
   it("rejects a verified identity from a different Firebase project", async () => {
     const upstream = vi.fn().mockResolvedValue(Response.json({ users: [{ localId: "verified-account" }] }));
     const handler = createVoiceSessionHandler({ OPENAI_API_KEY: "server-only-key" }, upstream);
@@ -174,7 +257,7 @@ describe("voice session credentials", () => {
 });
 
 describe("browser live voice transport", () => {
-  it("uses ephemeral signaling, keeps the connection open when muted, and releases the microphone on exit", async () => {
+  it.each(["automatic", "push-to-talk"] as const)("applies %s microphone gating and restores the same settings after a drop", async (mode) => {
     const track = { enabled: true, stop: vi.fn() };
     const microphone = { getTracks: () => [track], getAudioTracks: () => [track] };
     const getUserMedia = vi.fn(async () => microphone);
@@ -183,7 +266,14 @@ describe("browser live voice transport", () => {
     vi.stubGlobal("navigator", browser);
     const peers: MockPeer[] = [];
     class MockPeer {
-      channel = { readyState: "connecting", onopen: undefined as (() => void) | undefined };
+      channel = {
+        readyState: "connecting",
+        onopen: undefined as (() => void) | undefined,
+        onclose: undefined as (() => void) | undefined,
+        onmessage: undefined as ((event: { data: string }) => void) | undefined,
+        send: vi.fn(),
+      };
+      receive(type: string) { this.channel.onmessage?.({ data: JSON.stringify({ type }) }); }
       addTrack = vi.fn();
       close = vi.fn();
       createOffer = vi.fn(async () => ({ type: "offer", sdp: "v=0\r\n" }));
@@ -196,8 +286,8 @@ describe("browser live voice transport", () => {
       createDataChannel() { return this.channel; }
     }
     vi.stubGlobal("RTCPeerConnection", MockPeer);
-    const http = vi.fn().mockResolvedValueOnce(Response.json({ token: "ephemeral" }))
-      .mockResolvedValueOnce(new Response("v=0\r\n"));
+    const http = vi.fn(async (url: string, _options: RequestInit) => url === "/api/voice-session"
+      ? Response.json({ token: "ephemeral" }) : new Response("v=0\r\n"));
     vi.stubGlobal("fetch", http);
     const { result, unmount } = renderHook(() => useLiveVoice({
       speaker: { current: document.createElement("audio") },
@@ -206,19 +296,34 @@ describe("browser live voice transport", () => {
       onEntry: vi.fn(),
       askSancara: vi.fn(),
     }));
-    act(() => result.current.start());
+    act(() => result.current.start({ mode, voice: "coral" }));
     await waitFor(() => expect(result.current.phase).toBe("listening"));
     const activePeer = peers[0];
     expect(getUserMedia).toHaveBeenCalledWith({ audio: expect.objectContaining({ echoCancellation: true, noiseSuppression: true }) });
     expect(http.mock.calls[0][0]).toBe("/api/voice-session");
-    expect(JSON.parse(http.mock.calls[0][1].body).history[0].content).toBe("Let's learn DFS.");
-    expect(http.mock.calls[1][1].headers.Authorization).toBe("Bearer ephemeral");
+    expect(JSON.parse(http.mock.calls[0][1].body as string).history[0].content).toBe("Let's learn DFS.");
+    expect(JSON.parse(http.mock.calls[0][1].body as string)).toMatchObject({ mode, voice: "coral" });
+    expect(http.mock.calls[1][1].headers).toMatchObject({ Authorization: "Bearer ephemeral" });
     expect(activePeer?.setRemoteDescription).toHaveBeenCalledWith({ type: "answer", sdp: "v=0\r\n" });
+    expect(track.enabled).toBe(mode === "automatic");
+    if (mode === "push-to-talk") {
+      act(() => result.current.pressToTalk());
+      expect(track.enabled).toBe(false);
+      act(() => activePeer.receive("input_audio_buffer.cleared"));
+      expect(track.enabled).toBe(true);
+    }
     act(() => result.current.toggleMic());
     expect(track.enabled).toBe(false);
     expect(activePeer?.close).not.toHaveBeenCalled();
+    act(() => activePeer.channel.onclose?.());
+    expect(result.current.phase).toBe("reconnecting");
+    await waitFor(() => expect(result.current.phase).toBe("listening"));
+    expect(JSON.parse(http.mock.calls[2][1].body as string)).toMatchObject({ mode, voice: "coral" });
+    expect(track.enabled).toBe(false);
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
     unmount();
     expect(track.stop).toHaveBeenCalledTimes(1);
     expect(activePeer?.close).toHaveBeenCalledTimes(1);
+    expect(peers[1].close).toHaveBeenCalledTimes(1);
   });
 });

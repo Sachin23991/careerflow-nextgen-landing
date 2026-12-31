@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createVoiceCapture, type CapturePhase } from "./speechCapture";
+import { defaults } from "../../config/assistant-preferences.js";
 
 type Phase = CapturePhase | "idle" | "thinking" | "speaking";
 type SendTurn = (text: string, signal: AbortSignal, onReply: (chunk: string) => void) => Promise<void>;
@@ -20,7 +21,7 @@ function speechBoundary(text: string) {
   return space >= 80 ? space + 1 : speechChunkLimit;
 }
 
-export function useTeacherSession() {
+export function useTeacherSession(preferences = defaults) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState("");
@@ -71,7 +72,7 @@ export function useTeacherSession() {
 
     const synth = window.speechSynthesis;
     const canSpeak = Boolean(synth) && typeof SpeechSynthesisUtterance !== "undefined";
-    const language = navigator.language || "en-US";
+    const language = preferences.language === "auto" ? navigator.language || "en-US" : preferences.language;
     let active = true;
     let controller: AbortController | null = null;
     let utterance: SpeechSynthesisUtterance | null = null;
@@ -90,7 +91,7 @@ export function useTeacherSession() {
       transcript: setTranscript,
       error: setError,
       submit: (text) => void submit(text),
-    }, automaticRef.current);
+    }, automaticRef.current, language);
 
     function stopPlayback() {
       queue = [];
@@ -122,6 +123,7 @@ export function useTeacherSession() {
       if (!active || !canSpeak || utterance || !queue.length || playbackFailed) return;
       const current = new SpeechSynthesisUtterance(queue.shift()!);
       current.lang = language;
+      current.rate = preferences.tone === "calm" ? .9 : preferences.tone === "lively" ? 1.12 : 1;
       utterance = current;
       setPhase("speaking");
 

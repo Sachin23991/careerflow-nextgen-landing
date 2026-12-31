@@ -15,7 +15,7 @@ const finalResultTimeout = 750;
 const startTimeout = 12_000;
 const restartDelay = 180;
 
-export function createVoiceCapture(events: CaptureEvents, automatic: boolean) {
+export function createVoiceCapture(events: CaptureEvents, automatic: boolean, language = "auto") {
   let microphone: BrowserSpeechRecognition | null = null;
   let enabled = false;
   let finishing = false;
@@ -91,7 +91,7 @@ export function createVoiceCapture(events: CaptureEvents, automatic: boolean) {
 
   function connect(first = false) {
     if (!enabled || finishing || microphone) return;
-    const mic = createRecognition();
+    const mic = createRecognition(language);
     if (!mic) {
       fail(microphoneError());
       return;

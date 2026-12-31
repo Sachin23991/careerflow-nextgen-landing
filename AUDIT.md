@@ -1,5 +1,19 @@
 # CareerFlow audit
 
+## Sancara interface and reliability review
+
+The updated workspace puts typing, dictation, voice and reply preferences in one composer. The starting prompts insert editable text. Title search covers loaded history, with 40 older conversations available per expansion. These choices draw on [ChatGPT's sidebar search](https://help.openai.com/en/articles/10056348-finding-your-chats-projects-and-files-in-chatgpt) and [Claude's tone and format controls](https://support.claude.com/en/articles/10185728-use-claude-s-personalization-features).
+
+| Check | Observed result and limits |
+| --- | --- |
+| Local page load | In two Chromium runs against the Vite production preview, the composer appeared in 334 and 511 ms at desktop width. A phone-width reload with cache disabled, 90 ms latency and 800 KB/s download took 557 and 823 ms. These measure DOM availability on localhost. |
+| Recovery and accessibility | Checked the light and dark layouts down to 320 px. Verified offline draft retention in the open tab, keyboard submission and retry after a simulated HTTP 429. Screen reader announcements and reduced motion are implemented. A hardware screen reader session is still pending. |
+| Answer quality | Two simultaneous live probes returned a Hindi explanation and two on-topic DFS practice questions. The explanation exceeded the requested sentence count. Added a sentence boundary check for direct, plain-text one-sentence requests, with a regression case for Hindi and appended links. The model can still produce inaccurate answers. |
+| Availability | Successful live requests via the frontend service took roughly 3.7–8.1 seconds. Later probes hit the 45-second idle timeout. The Space reported critical health. Its deployed API accepts the older query and session fields. The local structured handler requires a Space deployment. [DreamFlow API](https://huggingface.co/spaces/Sachin21112004/DreamFlow-AI/blob/main/api.py) |
+| Scale | A simulated 40-chat test checks that cancelling one request leaves other requests and contexts intact. Production capacity under sustained load remains unmeasured. |
+| Preferences and privacy | Reply language, written format and voice tone apply within the current chat view. Browser performance entries record timing and outcome locally without message text. The AI service receives the prompt and recent context. Deleting a Firestore conversation clears its saved messages there. The deployed Space has its own history handling. [Space handler](https://huggingface.co/spaces/Sachin21112004/DreamFlow-AI/blob/main/counselor.py) |
+| Voice and integrations | Live voice requires a server OpenAI credential and Firebase sign-in. Browser voice depends on installed speech services. The UI offers 11 language defaults plus Auto. Real device coverage, live audio latency and calendar actions remain open. Offline use covers drafting and reading loaded content. |
+
 ## Rebuild findings
 
 | Area | Finding | Fix |

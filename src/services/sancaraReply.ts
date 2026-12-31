@@ -1,6 +1,8 @@
+/// <reference lib="es2022.intl" />
 import { normalizeCountedReply, requestedListCount } from "./answerQuality.js";
 import { streamBotResponse } from "./counselorService";
 import type { Message } from "../types/chat";
+import { defaults, formats, languages } from "../config/assistant-preferences.js";
 
 type ReplyContext = Pick<Message, "role" | "content">;
 type AssistantTurn = {
@@ -9,6 +11,8 @@ type AssistantTurn = {
   voice: boolean;
   expected_count: number | null;
   questions_only: boolean;
+  language?: string;
+  format?: string;
   draft?: string;
 };
 
@@ -16,6 +20,7 @@ interface ReplyOptions {
   signal?: AbortSignal;
   voice?: boolean;
   history?: readonly ReplyContext[];
+  preferences?: typeof defaults;
 }
 
 function recentContext(history: readonly ReplyContext[]) {
@@ -27,18 +32,32 @@ function recentContext(history: readonly ReplyContext[]) {
 
 function legacyPrompt(turn: AssistantTurn) {
   return [
-    "Latest request:\n" + turn.message,
-    turn.history.length && "Recent turns for context (the latest request takes priority):\n" + JSON.stringify(turn.history),
-    "Answer each clear request directly. Give actual questions, examples, or explanations when asked. " +
-      "Infer obvious speech transcription mistakes from nearby words. If a phrase remains ambiguous, answer the other parts first, then ask one focused follow-up. " +
-      "Keep the specific subject the user named. If a part is inappropriate, redirect it briefly and continue. " +
-      "Write original exercises unless the user asks for published problems. Use a published title or identifier only if supported by the evidence. " +
-      "Use retrieved material only if clearly relevant. Never say the user shared a link or file unless a user message contains it.",
+    turn.history.length && "Recent context only:\n" + JSON.stringify(turn.history),
+    turn.language && "Write in " + turn.language + " unless requested otherwise.",
+    turn.format && "Default response format: " + turn.format + ".",
+    turn.voice && "Infer clear transcription mistakes from context. If something remains ambiguous, answer the other parts first, then ask a focused follow-up.",
     turn.voice && "Lead with a short conversational answer. Put longer details afterward. Keep links and code in the text.",
     turn.expected_count !== null && "Use a numbered list with exactly " + turn.expected_count + " distinct entries for the requested list.",
     turn.questions_only && "Start with the requested questions and leave out the solutions and introduction.",
-    turn.draft && "The previous draft did not meet the requested list count. Replace it and preserve other requested parts.\nDraft:\n" + turn.draft,
+    turn.draft && "Replace this incomplete draft:\n" + turn.draft,
+    turn.history.length || turn.draft ? "Latest request (takes priority):\n" + turn.message : turn.message,
   ].filter(Boolean).join("\n\n");
+}
+
+function wantsOneSentence(query: string) {
+  return /(?:\bin (?:exactly |just |only )?(?:one|1|a single) sentence[.!?]*$|^(?:in )?(?:exactly |just |only )?(?:one|1|a single) sentence(?: only)?[,:.]\s)/i.test(query.trim()) &&
+    !/\b(?:code|json|markdown|csv|table|sentences? (?:each|per)|then|also)\b/i.test(query);
+}
+
+function firstSentence(answer: string) {
+  const text = answer.trim();
+  // Preserve structured output and dangling clauses where extracting one sentence could change the meaning.
+  if (typeof Intl.Segmenter === "undefined" || /^(?:[#>*-]|\d+\.)/.test(text)) return text;
+  const segments = new Intl.Segmenter(undefined, { granularity: "sentence" }).segment(text);
+  const first = segments.containing(0)?.segment.trim();
+  if (!first || first.length < 20 || /[\x60[\]]/.test(first) || !/[.!?।。！？]$/u.test(first) ||
+      /\b(?:e\.g|i\.e|Dr|Mr|Mrs|Ms|Prof|etc)\.$/i.test(first)) return text;
+  return first;
 }
 
 export class AnswerFormatError extends Error {
@@ -52,7 +71,7 @@ export async function streamSancaraReply(
   query: string,
   sessionId: string,
   onChunk: (chunk: string) => void,
-  { signal, voice = false, history = [] }: ReplyOptions = {},
+  { signal, voice = false, history = [], preferences = defaults }: ReplyOptions = {},
 ) {
   signal?.throwIfAborted();
   const count = requestedListCount(query.replace(/^\s*(?:(?:um+|uh+|well)[,.]?\s+)+/i, ""));
@@ -64,8 +83,17 @@ export async function streamSancaraReply(
     voice,
     expected_count: count,
     questions_only: onlyList,
+    language: preferences.language === "auto" ? undefined : languages[preferences.language],
+    format: preferences.format === "auto" || count !== null ? undefined : formats[preferences.format],
   };
 
+  if (count === null && wantsOneSentence(query)) {
+    let answer = "";
+    await streamBotResponse(legacyPrompt(turn), sessionId, (chunk) => { answer += chunk; }, { signal, assistant: turn });
+    signal?.throwIfAborted();
+    onChunk(firstSentence(answer));
+    return;
+  }
   if (count === null) {
     await streamBotResponse(legacyPrompt(turn), sessionId, onChunk, { signal, assistant: turn });
     return;
