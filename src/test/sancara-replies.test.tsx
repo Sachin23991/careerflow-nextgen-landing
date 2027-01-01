@@ -23,6 +23,76 @@ function mockReply(...chunks: string[]) {
 }
 
 describe("Sancara answer quality", () => {
+  it("drops stale legacy search triggers on topic changes and keeps references intact", async () => {
+    const history = [
+      { role: "user" as const, content: "What is the latest salary for a junior designer?" },
+      { role: "assistant" as const, content: "Salaries vary by city." },
+    ];
+    mockReply("Stacks are LIFO while queues are FIFO.");
+    await streamSancaraReply("Explain stacks and queues in one sentence.", "change", vi.fn(), {
+      history, preferences: { language: "auto", format: "bullets", tone: "natural" },
+    });
+    expect(provider.mock.calls[0][0]).not.toMatch(/salary|latest|bullet points/i);
+    expect(provider.mock.calls[0][3]?.assistant).toMatchObject({ history, one_sentence: true });
+    mockReply("Location changes the available roles.");
+    await streamSancaraReply("Explain that in simpler words.", "change", vi.fn(), { history });
+    expect(provider.mock.calls[1][0]).toContain("junior designer");
+  });
+
+  it("repairs a table when a single sentence was requested", async () => {
+    mockReply("| A | B |\n|---|---|\n| LIFO | FIFO |");
+    mockReply("A stack removes the newest entry while a queue removes the oldest.");
+    const output = vi.fn();
+    await streamSancaraReply("Compare stacks and queues in one sentence.", "short", output);
+    expect(output).toHaveBeenCalledExactlyOnceWith("A stack removes the newest entry while a queue removes the oldest.");
+    expect(provider.mock.calls[1][3]?.assistant).toMatchObject({ one_sentence: true });
+  });
+
+  it("shares the exact tree on screen and computed distance totals", async () => {
+    mockReply("The middle node has a total distance of two.");
+    await streamSancaraReply("Visualize tree rerooting [[1,2],[2,3]]", "tree", vi.fn());
+    const turn = provider.mock.calls[0][3]?.assistant as { visual_context: string };
+    expect(JSON.parse(turn.visual_context).rows).toEqual([
+      { root: "1", distances: [0, 1, 2], sum: 3 },
+      { root: "2", distances: [1, 0, 1], sum: 2 },
+      { root: "3", distances: [2, 1, 0], sum: 3 },
+    ]);
+    expect(provider.mock.calls[0][0]).toContain(turn.visual_context);
+  });
+
+  it("removes split filler from the opening only, retaining code and cancellation", async () => {
+    mockReply("**Ed", "it**\nsvg\n**svgComparison**\nHere are the reque", "sted items:\n\nUse this:\n", "~~~\nsvg\n~~~");
+    const output = vi.fn();
+    await streamSancaraReply("Show a snippet.", "code", output);
+    expect(output.mock.calls.flat().join("")).toBe("Use this:\n~~~\nsvg\n~~~");
+    const controller = new AbortController();
+    provider.mockImplementationOnce(async (_query, _id, emit) => { emit("1. Partial"); controller.abort(); });
+    await expect(streamSancaraReply("Give me two practice problems.", "abort", vi.fn(), { signal: controller.signal }))
+      .rejects.toHaveProperty("name", "AbortError");
+    expect(provider).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores quoted code when counting and rejects disguised duplicates and leaked solutions", () => {
+    expect(requestedListCount("Give me two approaches.\n~~~python\nprint('give me 3 questions')\n~~~")).toBe(2);
+    expect(normalizeCountedReply("1. Question 1: Define X.\n2. Question 2: Define X?", 2)).toBeNull();
+    expect(normalizeCountedReply("1. What changes?\n2. Why?\n**Answer:** Nothing.", 2, { onlyList: true })).toBeNull();
+  });
+
+  it("lets a reader wrap or copy just the code, retaining its indentation", async () => {
+    mockReply("Try this.\n\n~~~python\ndef test():\n    return 42\n~~~");
+    const user = userEvent.setup();
+    render(<ChatInterface owner={null} sessionId={null} onEngage={vi.fn()} onNewSessionStarted={vi.fn()} onMessagesChange={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Code" }));
+    expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
+    await user.paste("def test(): pass");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    const wrap = await screen.findByRole("button", { name: "Wrap code" }, { timeout: 5000 });
+    await user.click(wrap);
+    expect(wrap).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Copy code" }));
+    expect(await navigator.clipboard.readText()).toBe("def test():\n    return 42");
+  }, 15000);
+
   it("answers the independent request for two approaches while asking for missing code", async () => {
     const request = "Help me debug this code. Explain what’s going wrong and how to fix it.\ngive me 2 dfs approach";
     const answer = "1. Use recursive DFS.\n2. Use an explicit stack.\n\nCould you share the code?";

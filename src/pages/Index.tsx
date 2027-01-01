@@ -1,9 +1,13 @@
-import { ArrowDown, ArrowRight, AudioLines, ChevronDown, Menu, Mic, Pause, Play, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, AudioLines, ChevronDown, Menu, Mic, Pause, Play, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useTheme } from "@/lib/theme-context";
 import { SancaraMark } from "@/components/chat/SancaraMark";
 import "./landing.css";
+
+// React 18 forwards this native image hint using the lowercase HTML spelling.
+const heroPriority = { fetchpriority: "high" };
 
 const questions = [
   ["Can I try the assistant without signing in?", "Yes. You can chat, use voice on a supported browser, and export the current conversation. Sign in to revisit saved chats later."],
@@ -11,6 +15,47 @@ const questions = [
   ["How do I save my resume?", "Go to the final preview and choose Export PDF, then select Save as PDF in your browser's print dialog."],
   ["What if my browser cannot use the microphone?", "You can use the same assistant by typing. Voice requires microphone permission and browser support for speech recognition."],
 ];
+
+const practicePrompts = [
+  "Tell me about a time you had to make a decision with limited information.",
+  "Which project are you most proud of, and what did you contribute?",
+  "How did you handle a disagreement with a teammate?",
+  "Tell me about a time feedback changed how you worked.",
+  "What would you like to learn in your next role, and why?",
+];
+
+function PracticeChapter({ paused }: { paused: boolean }) {
+  const [index, setIndex] = useState(0);
+  const prompt = practicePrompts[index];
+  function change(delta: number) {
+    setIndex((value) => (value + delta + practicePrompts.length) % practicePrompts.length);
+  }
+  return (
+    <section id="features" className="landing-chapter voice-chapter" aria-labelledby="practice-title">
+      <div className="landing-wrap">
+        <div className="chapter-copy">
+          <span>01 / Sancara AI</span>
+          <h2 id="practice-title">Practice <em>out loud.</em></h2>
+          <p>Pick an interview question. Rehearse your answer by voice or text, get feedback, and try again with Sancara.</p>
+        </div>
+        <div className="voice-demo" role="group" aria-label="Sample interview questions">
+          <SancaraMark suspended={paused} />
+          <div aria-live="polite" aria-atomic="true">
+            <blockquote key={prompt}>“{prompt}”</blockquote>
+          </div>
+          <div className="practice-controls">
+            <button type="button" aria-label="Previous question" onClick={() => change(-1)}><ArrowLeft size={17} /></button>
+            <span>{index + 1} / {practicePrompts.length}</span>
+            <button type="button" aria-label="Next question" onClick={() => change(1)}><ArrowRight size={17} /></button>
+          </div>
+        </div>
+        <Link to="/career-assistant" className="landing-button" state={{ practice: prompt }}>
+          Practice this question <ArrowRight size={17} />
+        </Link>
+      </div>
+    </section>
+  );
+}
 
 function ResumePreview() {
   return (
@@ -33,10 +78,21 @@ function ResumePreview() {
 }
 
 export default function Index() {
+  const { isDark } = useTheme();
   const [paused, setPaused] = useState(false);
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
+  const header = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(event: PointerEvent) {
+      if (!header.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [open]);
 
   // Older browsers get one entrance per chapter without a scroll handler.
   useEffect(() => {
@@ -54,9 +110,9 @@ export default function Index() {
   }, []);
 
   return (
-    <div className="landing" data-paused={paused || undefined}>
+    <div className="landing" id="top" data-paused={paused || undefined}>
       <a href="#main" className="landing-skip">Skip to content</a>
-      <header className="landing-header" onKeyDown={(event) => {
+      <header className="landing-header" ref={header} onKeyDown={(event) => {
         if (open && event.key === "Escape") {
           setOpen(false);
           menu.current?.focus();
@@ -87,7 +143,8 @@ export default function Index() {
 
       <main id="main" ref={main}>
         <section className="landing-hero" aria-labelledby="landing-title">
-          <img className="landing-scene" src="/career-horizon.webp" width={1672} height={941} alt="" fetchPriority="high" />
+          <img className="landing-scene" src={isDark ? "/career-moonrise.webp" : "/career-horizon.webp"} width={1672} height={941} alt="" {...heroPriority} />
+          <div className="trail-lights" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div>
           <div className="landing-wrap">
             <div className="hero-words">
               <h1 id="landing-title">Find your next <em>career move.</em></h1>
@@ -110,20 +167,7 @@ export default function Index() {
           </div>
         </section>
 
-        <section id="features" className="landing-chapter voice-chapter">
-          <div className="landing-wrap">
-            <div className="chapter-copy">
-              <span>01 / Sancara AI</span>
-              <h2>Practice <em>out loud.</em></h2>
-              <p>Tell Sancara the role you want. Try a mock interview by voice or text, get feedback, and take another run at the hardest question.</p>
-              <Link to="/career-assistant" className="landing-button">Start practicing <ArrowRight size={17} /></Link>
-            </div>
-            <div className="voice-demo">
-              <SancaraMark suspended={paused} />
-              <blockquote>“Tell me about a time you had to make a decision with limited information.”</blockquote>
-            </div>
-          </div>
-        </section>
+        <PracticeChapter paused={paused} />
 
         <section id="how-it-works" className="landing-chapter paper-chapter">
           <div className="landing-wrap">
@@ -131,7 +175,10 @@ export default function Index() {
               <span>02 / Resume builder</span>
               <h2>Make your <em>work count.</em></h2>
               <p>Choose a template, highlight what changed because of your work, and preview the result before saving a PDF.</p>
-              <Link to="/resume-builder/builder" className="landing-button">Build my resume <ArrowRight size={17} /></Link>
+              <div className="landing-actions">
+                <Link to="/resume-builder/builder" className="landing-button">Build my resume <ArrowRight size={17} /></Link>
+                <Link to="/resume-builder#templates" className="template-link">View templates</Link>
+              </div>
             </div>
             <ResumePreview />
           </div>
@@ -164,10 +211,11 @@ export default function Index() {
 
       <footer className="landing-footer">
         <div className="landing-wrap">
-          <Link to="/" className="landing-brand">CareerFlow</Link>
+          <a href="#top" className="landing-brand"><span><AudioLines size={20} /></span>CareerFlow</a>
           <Link to="/career-assistant">Career assistant</Link>
           <Link to="/resume-builder">Resume builder</Link>
           <Link to="/login">Sign in</Link>
+          <a className="landing-return" href="#top" aria-label="Back to top" title="Back to top"><ArrowUp size={18} /></a>
         </div>
       </footer>
     </div>

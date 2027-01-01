@@ -26,6 +26,7 @@ const voiceStatus = {
 const makeId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (word) => word.toString(16).padStart(8, "0")).join("");
 
 interface ChatInterfaceProps {
+  initialPrompt?: string;
   owner: string | null;
   sessionId: string | null;
   getVoiceToken?: () => Promise<string>;
@@ -34,7 +35,7 @@ interface ChatInterfaceProps {
   onMessagesChange: (messages: Message[]) => void;
 }
 
-export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNewSessionStarted, onMessagesChange }: ChatInterfaceProps) {
+export function ChatInterface({ owner, sessionId, initialPrompt, getVoiceToken, onEngage, onNewSessionStarted, onMessagesChange }: ChatInterfaceProps) {
   const [saved, setSaved] = useState<Message[]>([]);
   const [local, setLocal] = useState<Message[]>([]);
   const [draft, setDraft] = useState<Message | null>(null);
@@ -46,6 +47,7 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
   const [following, setFollowing] = useState(true);
   const [liveVoiceOpen, setLiveVoiceOpen] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
+  const readingFrom = useRef<string>();
   const conversation = useRef(sessionId);
   const request = useRef<AbortController | null>(null);
   const voiceWrites = useRef(Promise.resolve());
@@ -111,17 +113,30 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
   useLayoutEffect(() => {
     const panel = viewport.current;
     if (!panel || !following) return;
-    const follow = () => { panel.scrollTop = panel.scrollHeight; };
+    const follow = () => {
+      // Keep the opening of a long reply in view until the reader scrolls.
+      const reply = readingFrom.current && panel.querySelector<HTMLElement>('[data-reply-id="' + readingFrom.current + '"]');
+      if (!reply) {
+        panel.scrollTop = panel.scrollHeight;
+        return;
+      }
+      const start = reply.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop - 14;
+      panel.scrollTop = Math.max(0, Math.min(panel.scrollHeight - panel.clientHeight, start));
+    };
     follow();
     if (!panel.firstElementChild || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(follow);
     observer.observe(panel.firstElementChild);
+    observer.observe(panel);
     return () => observer.disconnect();
   }, [following]);
 
   function setScrollPosition() {
     const panel = viewport.current;
-    if (panel) setFollowing(panel.scrollHeight - panel.scrollTop - panel.clientHeight < 100);
+    if (!panel) return;
+    const atEnd = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 36;
+    if (atEnd && !following) readingFrom.current = undefined;
+    setFollowing(atEnd);
   }
 
   function startDeviceVoice() {
@@ -130,6 +145,7 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
   }
 
   function addLiveEntry(entry: VoiceEntry) {
+    readingFrom.current = undefined;
     const first = !conversation.current;
     const id = conversation.current ?? makeId();
     conversation.current = id;
@@ -181,6 +197,7 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
 
     const input: Message = retry ?? { id: makeId(), role: "user", content: text, timestamp: new Date() };
     const reply: Message = { id: makeId(), role: "assistant", content: "", timestamp: new Date(input.timestamp.getTime() + 1) };
+    readingFrom.current = options ? undefined : reply.id;
     const retryIndex = retry ? history.current.findIndex(({ id }) => id === retry.id) : -1;
     const priorMessages = retryIndex >= 0 ? history.current.slice(0, retryIndex) : history.current;
     if (!retry) setLocal((previous) => [...previous, input]);
@@ -255,6 +272,7 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
           {welcome && (
             <div className="chat-start">
               <SancaraMark />
+              <span className="chat-welcome-label">Sancara AI</span>
               <h1>How can I <em>help</em> today?</h1>
             </div>
           )}
@@ -263,13 +281,19 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
               onEdit={busy || voiceActive ? undefined : setEditing} />
           ))}
           {draft && <ChatMessage message={draft} streaming />}
+          {!voiceActive && !busy && !editing && !offline && last?.role === "assistant" && (
+            <div className="chat-followups">
+              <button type="button" onClick={() => void sendMessage("Explain that in simpler words, keeping the key details.")}>Explain simply</button>
+              <button type="button" onClick={() => void sendMessage("Show me one concrete example of that, worked through step by step.")}>Show an example</button>
+            </div>
+          )}
           {busy && !draft && <p role="status" className="chat-wait"><span />Sancara is preparing a reply…</p>}
         </div>
       </div>
 
       <div className="chat-composer">
         {!following && (
-          <Button variant="outline" size="sm" onClick={() => setFollowing(true)} className="chat-jump">
+          <Button variant="outline" size="sm" onClick={() => { readingFrom.current = undefined; setFollowing(true); }} className="chat-jump">
             <ChevronDown size={16} aria-hidden="true" /> Jump to latest
           </Button>
         )}
@@ -310,7 +334,7 @@ export function ChatInterface({ owner, sessionId, getVoiceToken, onEngage, onNew
           </section>
         ) : (
           <ChatInput onSend={(text) => void sendMessage(text)} disabled={busy} key={editing?.id}
-            initialValue={editing?.content} isEditing={Boolean(editing)} offline={offline || loadingHistory} welcome={welcome}
+            initialValue={editing?.content ?? (welcome ? initialPrompt : undefined)} isEditing={Boolean(editing)} offline={offline || loadingHistory} welcome={welcome}
             preferences={preferences} onPreferences={setPreferences} onStop={() => request.current?.abort()}
             onVoice={() => {
               onEngage();

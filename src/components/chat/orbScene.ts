@@ -2,8 +2,12 @@ import { Mesh, PerspectiveCamera, Scene, ShaderMaterial, SphereGeometry, WebGLRe
 
 export function mountOrb(canvas: HTMLCanvasElement) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
-  const width = Math.min(780, Math.ceil(canvas.clientWidth * Math.min(2, devicePixelRatio)));
-  renderer.setSize(width, Math.round(width * .72), false);
+  function resize() {
+    const width = Math.min(780, Math.ceil(canvas.clientWidth * Math.min(2, devicePixelRatio)));
+    if (!width || (canvas.width === width && canvas.height === Math.round(width * .72))) return;
+    renderer.setSize(width, Math.round(width * .72), false);
+    renderer.render(scene, camera);
+  }
   const camera = new PerspectiveCamera(35, 1 / .72, .1, 12);
   camera.position.z = 3.65;
   const scene = new Scene();
@@ -59,6 +63,9 @@ export function mountOrb(canvas: HTMLCanvasElement) {
   });
   const mesh = new Mesh(geometry, material);
   scene.add(mesh);
+  resize();
+  const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
+  observer?.observe(canvas);
   let tilt = 0, swivel = 0, frame = 0, last = 0;
   function follow(event: PointerEvent) {
     if (event.pointerType === "touch") return;
@@ -86,6 +93,7 @@ export function mountOrb(canvas: HTMLCanvasElement) {
     },
     dispose() {
       cancelAnimationFrame(frame);
+      observer?.disconnect();
       canvas.removeEventListener("pointermove", follow);
       canvas.removeEventListener("pointerleave", reset);
       geometry.dispose();

@@ -17,31 +17,38 @@ interface ThemeProviderProps {
   storageKey?: string;
 }
 
+function storedTheme(key: string): ThemeName | undefined {
+  try {
+    const stored = localStorage.getItem(key);
+    if (!stored) return;
+    const previousTheme: Record<string, ThemeName> = {
+      'calm-blue': 'apple-light', 'teal-focus': 'apple-green',
+      'deep-navy': 'apple-dark', 'clean-modern': 'apple-dark', 'warm-sand': 'apple-orange',
+    };
+    const resolved = Object.prototype.hasOwnProperty.call(themes, stored) ? stored as ThemeName : previousTheme[stored];
+    if (resolved && Object.prototype.hasOwnProperty.call(themes, resolved)) return resolved;
+  } catch (error) {
+    console.warn('Failed to load theme from localStorage:', error);
+  }
+}
+
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({
   children,
   defaultTheme: propDefaultTheme = defaultTheme,
   storageKey = 'careerflow-theme'
 }) => {
-  const [currentTheme, setCurrentTheme] = useState<ThemeName>(propDefaultTheme);
+  // Pick the matching hero artwork on the first render, before the browser requests it.
+  const [currentTheme, setCurrentTheme] = useState<ThemeName>(() => storedTheme(storageKey) ?? propDefaultTheme);
+  const activeKey = useRef(storageKey);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const transition = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(transition.current), []);
 
-  // Load theme from localStorage on mount
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(storageKey);
-      const previousTheme: Record<string, ThemeName> = {
-        'calm-blue': 'apple-light', 'teal-focus': 'apple-green',
-        'deep-navy': 'apple-dark', 'clean-modern': 'apple-dark', 'warm-sand': 'apple-orange',
-      };
-      if (stored) {
-        const resolved = Object.prototype.hasOwnProperty.call(themes, stored) ? stored as ThemeName : previousTheme[stored];
-        if (resolved && Object.prototype.hasOwnProperty.call(themes, resolved)) setCurrentTheme(resolved);
-      }
-    } catch (error) {
-      console.warn('Failed to load theme from localStorage:', error);
-    }
+    if (activeKey.current === storageKey) return;
+    activeKey.current = storageKey;
+    const stored = storedTheme(storageKey);
+    if (stored) setCurrentTheme(stored);
   }, [storageKey]);
 
   // Apply theme to CSS custom properties

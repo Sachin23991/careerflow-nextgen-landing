@@ -122,6 +122,29 @@ export function rootTree(edges: TreeEdge[], root: string) {
   return { levels, distances, sizes, sum };
 }
 
+// Interactive diagrams are limited to nine nodes. Compute every row directly
+// so the displayed arithmetic is independent of any model-generated formula.
+export function distanceRows(edges: TreeEdge[]) {
+  const nodes = [...new Set(edges.flat())];
+  const rows = nodes.map((root) => {
+    const tree = rootTree(edges, root)!;
+    return { root, distances: nodes.map((node) => tree.distances.get(node)!), sum: tree.sum };
+  });
+  return { nodes, rows };
+}
+
+export function lessonEvidence(lesson: Lesson | undefined) {
+  if (lesson?.kind !== "tree") return;
+  const { nodes, rows } = distanceRows(lesson.edges);
+  return JSON.stringify({
+    diagram: lesson.example ? "Illustrative example, not supplied by the user" : "User's unweighted tree",
+    edges: lesson.edges,
+    initial_root: nodes[0],
+    distance_columns: nodes,
+    rows,
+  });
+}
+
 export function treeLesson(request: string): Extract<Lesson, { kind: "tree" }> | undefined {
   if (!/\bre[- ]?root(?:ing)?\b/i.test(request) || !/\b(?:tree|dfs|dp|nodes?|edges?)\b/i.test(request) ||
       excludesVisual(request) || /\b(?:questions?|problems?|practice|weighted)\b/i.test(request)) return;

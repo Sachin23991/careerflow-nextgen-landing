@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowUp, AudioLines, ChevronDown, Code2, GraduationCap, Lightbulb, Mic, MicOff, PenLine, SlidersHorizontal, Square, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, AudioLines, ChevronDown, Code2, GraduationCap, Lightbulb, Mic, MicOff, PenLine, SlidersHorizontal, Square, X } from "lucide-react";
 import { createRecognition, microphoneError, type BrowserSpeechRecognition } from "./browserSpeech";
 import { formats, languages } from "../../config/assistant-preferences.js";
 import { ResponseSettings, type Preferences } from "./ResponseSettings";
 
 const visualExamples = [
-  { icon: GraduationCap, title: "Reroot a tree", text: "Visualize DFS tree rerooting for [[1,2],[1,3],[2,4],[2,5],[3,6]]. Explain the sum of distances." },
-  { icon: Lightbulb, title: "Compare values", text: "Visualize: Design=12, Research=8, Testing=5" },
+  { icon: GraduationCap, title: "Reroot a tree", hint: "Explore DFS", text: "Visualize DFS tree rerooting for [[1,2],[1,3],[2,4],[2,5],[3,6]]. Explain the sum of distances." },
+  { icon: Lightbulb, title: "Compare values", hint: "Try a bar chart", text: "Visualize: Design=12, Research=8, Testing=5" },
 ];
 
 const starters = [
-  { icon: GraduationCap, title: "Visualize", text: "Teach me visually, step by step: " },
-  { icon: PenLine, title: "Write", text: "Help me rewrite this for clarity and impact. Here’s my draft: " },
-  { icon: Code2, title: "Code", text: "Review this code for correctness. If you find a bug, show a failing example and the smallest fix.\n" },
-  { icon: Lightbulb, title: "Brainstorm", text: "Brainstorm five creative ideas for " },
+  { icon: GraduationCap, title: "Visualize", hint: "Explore a concept", text: "Teach me visually, step by step: " },
+  { icon: PenLine, title: "Write", hint: "Refine a draft", text: "Help me rewrite this for clarity and impact. Here’s my draft: " },
+  { icon: Code2, title: "Code", hint: "Check my logic", text: "Review this code for correctness. If you find a bug, show a failing example and the smallest fix.\n" },
+  { icon: Lightbulb, title: "Brainstorm", hint: "Find fresh ideas", text: "Brainstorm five creative ideas for " },
 ];
 
 interface ChatInputProps {
@@ -102,7 +102,7 @@ export function ChatInput({
   }
 
   function send() {
-    if (!message.trim() || disabled || mic.current || offline || tooLong || showExamples) return;
+    if (!message.trim() || disabled || mic.current || offline || tooLong || incomplete) return;
     onSend(message.trim());
     setMessage("");
   }
@@ -115,7 +115,9 @@ export function ChatInput({
   }
 
   const tooLong = message.trim().length > 32_000;
-  const showExamples = message.trim() === starters[0].text.trim();
+  const starter = starters.find((item) => item.text.trim() === message.trim());
+  const incomplete = Boolean(starter);
+  const showExamples = starter === starters[0];
   const selected = [
     preferences.language !== "auto" && languages[preferences.language],
     preferences.format !== "auto" && formats[preferences.format],
@@ -124,7 +126,7 @@ export function ChatInput({
   return (
     <>
       {isEditing && <p className="chat-alert" role="status">Edit your message and send it again.</p>}
-      <div className="chat-input" data-recording={recording || undefined}>
+      <div className="chat-input" data-recording={recording || undefined} data-code={message.startsWith(starters[2].text) || undefined}>
         <textarea ref={textarea} aria-label="Message Sancara" dir="auto" value={message}
           onChange={(event) => setMessage(event.target.value)} onKeyDown={onKeyDown}
           placeholder={recording ? "Listening…" : "Ask Sancara anything…"}
@@ -148,7 +150,7 @@ export function ChatInput({
           {disabled ? (
             <button type="button" className="chat-primary" onClick={onStop} aria-label="Stop reply"><Square size={15} fill="currentColor" /></button>
           ) : message.trim() || recording ? (
-            <button type="button" className="chat-primary" onClick={send} disabled={recording || offline || tooLong || showExamples}
+            <button type="button" className="chat-primary" onClick={send} disabled={recording || offline || tooLong || incomplete}
               aria-label="Send message"><ArrowUp size={21} /></button>
           ) : (
             <button type="button" className="chat-primary chat-speak" disabled={offline} aria-label="Start voice conversation" onClick={onVoice}>
@@ -160,13 +162,25 @@ export function ChatInput({
       {recording && <p className="chat-alert" role="status">Listening for dictation</p>}
       {micError && <p className="chat-alert" role="alert">{micError}</p>}
       {tooLong && <p className="chat-alert" role="alert">Please shorten your message to 32,000 characters or fewer.</p>}
-      {welcome && (
-        <div className="chat-prompts" style={{ visibility: (message && !showExamples) || recording ? "hidden" : "visible" }}>
-          {(showExamples ? visualExamples : starters).map(({ icon: Icon, title, text }) => (
-            <button key={title} type="button" onClick={() => {
+      {!recording && !tooLong && (starter || message.length > 500) && (
+        <p className="chat-draft-hint" role="status">
+          {starter ? (showExamples ? "Add a topic or choose an example below." :
+            starter.title === "Code" ? "Paste your code and any failing input. Remove private keys first." :
+            starter.title === "Write" ? "Paste your draft above." : "Add a topic above.") :
+            message.trim().length.toLocaleString() + " / 32,000 characters"}
+        </p>
+      )}
+      {welcome && (!message || showExamples) && !recording && (
+        <div className="chat-prompts">
+          {(showExamples ? visualExamples : starters).map(({ icon: Icon, title, hint, text }) => (
+            <button key={title} type="button" aria-label={title} onClick={() => {
               setMessage(text);
               textarea.current?.focus();
-            }}><Icon size={17} aria-hidden="true" />{title}</button>
+            }}>
+              <Icon size={19} aria-hidden="true" />
+              <span>{title}<small>{hint}</small></span>
+              <ArrowUpRight size={15} aria-hidden="true" />
+            </button>
           ))}
         </div>
       )}

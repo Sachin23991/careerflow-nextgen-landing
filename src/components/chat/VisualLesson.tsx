@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, ChartColumn, ChevronLeft, ChevronRight, GitFork, Layers3, Pause, Play, RotateCcw } from "lucide-react";
-import { rootTree, type Lesson } from "../../services/visualLesson";
+import { distanceRows, rootTree, type Lesson } from "../../services/visualLesson";
 import "./visualLesson.css";
 
 function TreeView({ lesson }: { lesson: Extract<Lesson, { kind: "tree" }> }) {
@@ -8,6 +8,7 @@ function TreeView({ lesson }: { lesson: Extract<Lesson, { kind: "tree" }> }) {
   const [root, setRoot] = useState(start);
   const [change, setChange] = useState("");
   const tree = rootTree(lesson.edges, root)!;
+  const { nodes, rows } = distanceRows(lesson.edges);
   const width = Math.max(260, ...tree.levels.map((level) => level.length * 58));
   const height = tree.levels.length * 62;
   const positions = new Map<string, { x: number; y: number }>();
@@ -58,6 +59,23 @@ function TreeView({ lesson }: { lesson: Extract<Lesson, { kind: "tree" }> }) {
         <strong>Root {root} · Sum of distances {tree.sum}</strong>
         <p>{change || "Choose a child to move the root one edge. The small numbers show distances from the root."}</p>
       </div>
+      <details className="tree-check">
+        <summary>Check distances for every root</summary>
+        <div tabIndex={0}>
+          <table aria-label="Distances in edges from each root">
+            <thead><tr><th scope="col">Root</th>{nodes.map((id) => <th scope="col" key={id}>{id}</th>)}<th scope="col">Sum</th></tr></thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.root} data-active={row.root === root || undefined}>
+                  <th scope="row"><button type="button" aria-label={"Select root " + row.root} onClick={() => move(row.root)}>{row.root}</button></th>
+                  {row.distances.map((distance, index) => <td key={nodes[index]}>{distance}</td>)}
+                  <td><strong>{row.sum}</strong></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </section>
   );
 }

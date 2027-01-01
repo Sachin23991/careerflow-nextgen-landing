@@ -29,6 +29,19 @@ async def take_text(response):
 
 
 class PromptTests(unittest.TestCase):
+    def test_one_sentence_overrides_default_format_and_repairs_without_list_instructions(self):
+        turn = GeneralTurn(message="Compare A and B in one sentence.", one_sentence=True, format="Bullet points", draft="A table")
+        guidance = generation_payload(turn)["systemInstruction"]["parts"][0]["text"]
+        self.assertIn("one complete plain sentence", guidance)
+        self.assertNotIn("Preferred format", guidance)
+        self.assertNotIn("draft's list count", guidance)
+
+    def test_diagram_data_stays_out_of_the_system_instruction(self):
+        turn = GeneralTurn(message="Explain rerooting.", visual_context='{"edges":[[1,2],[1,3]]}')
+        payload = generation_payload(turn)
+        self.assertIn(turn.visual_context, payload["contents"][-1]["parts"][1]["text"])
+        self.assertNotIn(turn.visual_context, payload["systemInstruction"]["parts"][0]["text"])
+
     def test_code_review_uses_user_code_even_after_misleading_advice(self):
         code = "def total(values):\n    result = 0\n    for x in values: result += x\n    return result"
         turn = GeneralTurn(

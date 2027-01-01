@@ -1,6 +1,6 @@
-import { lazy, memo, Suspense, useMemo, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useMemo, useState } from "react";
 import { lessonFromAnswer, localLesson, visualRequest } from "../../services/visualLesson";
-import { AudioLines, Check, Copy, Pencil } from "lucide-react";
+import { AudioLines, Check, ChevronDown, Copy, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import type { Message } from "../../types/chat";
 
@@ -18,7 +18,14 @@ export const ChatMessage = memo(function ChatMessage({
   onEdit?: (message: Message) => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const incoming = message.role === "assistant";
+  const long = !incoming && (message.content.length > 780 || message.content.split("\n", 10).length >= 10);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const preview = useMemo(() => incoming ? undefined : localLesson(message.content), [incoming, message.content]);
   const lesson = useMemo(() => {
     if (!incoming || streaming || previous?.role !== "user" || !visualRequest(previous.content) || localLesson(previous.content)) return;
@@ -37,17 +44,23 @@ export const ChatMessage = memo(function ChatMessage({
   }
 
   const article = (
-    <article className={incoming ? "chat-message chat-message-assistant" : "chat-message chat-message-user"} aria-label={incoming ? "Sancara" : "You"}>
-      {incoming && <span className="chat-avatar"><AudioLines size={17} aria-hidden="true" /></span>}
+    <article className={incoming ? "chat-message chat-message-assistant" : "chat-message chat-message-user"}
+      data-reply-id={incoming ? message.id : undefined} aria-label={incoming ? "Sancara" : "You"}>
       <div className="chat-message-body">
+        {incoming && <div className="reply-byline"><span className="chat-avatar"><AudioLines size={16} aria-hidden="true" /></span>Sancara</div>}
         {lesson && <Suspense fallback={null}><VisualLesson lesson={lesson} /></Suspense>}
-        <div className="chat-text" dir="auto">
-          {incoming && !streaming && includesMarkdown
+        <div className="chat-text" dir="auto" data-collapsed={long && !expanded || undefined}>
+          {incoming && (!streaming || message.content.length < 5000) && includesMarkdown
             ? <Suspense fallback={plain}><ReplyMarkdown content={message.content} foldTable={Boolean(lesson)} /></Suspense>
             : plain}
         </div>
         {!streaming && (
           <div className="chat-message-actions">
+            {long && (
+              <button type="button" className="chat-expand" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                {expanded ? "Show less" : "Show full message"} <ChevronDown size={14} />
+              </button>
+            )}
             {incoming ? (
               <button type="button" onClick={copyMessage} aria-label={copied ? "Reply copied" : "Copy reply"} title={copied ? "Copied" : "Copy reply"}>
                 {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}

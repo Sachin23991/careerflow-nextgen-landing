@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import type { User } from "firebase/auth";
 import { toast } from "sonner";
 import { MainHeader } from "../components/chat/MainHeader";
@@ -9,6 +10,9 @@ import "./assistant.css";
 const HistorySidebar = lazy(() => import("../components/chat/HistorySidebar").then((module) => ({ default: module.HistorySidebar })));
 
 export default function CareerAssistant() {
+  const { state } = useLocation();
+  const [practice, setPractice] = useState(() => typeof state?.practice === "string" ?
+    "Help me practice this interview question. Ask me “" + state.practice + "” Wait for my answer, then give specific feedback." : "");
   const [user, setUser] = useState<User | null>(null);
   const [owner, setOwner] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -48,6 +52,7 @@ export default function CareerAssistant() {
   }, []);
 
   function selectSession(id: string | null) {
+    setPractice("");
     setHistoryOpen(false);
     if (id && owner === user?.uid && id === sessionId) return;
     engaged.current = Boolean(id);
@@ -101,6 +106,7 @@ export default function CareerAssistant() {
         <main className="assistant-main">
           <ChatInterface
             key={version}
+            initialPrompt={practice}
             owner={owner}
             sessionId={sessionId}
             getVoiceToken={user ? () => user.getIdToken() : undefined}

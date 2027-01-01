@@ -19,6 +19,12 @@ describe("visual teaching", () => {
     fireEvent.click(screen.getByRole("button", { name: "Root at 2, distance 1" }));
     expect(screen.getByText("Root 2 · Sum of distances 5")).toBeInTheDocument();
     expect(screen.getByText(/6 − 3 \+ 2 = 5/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Check distances for every root"));
+    const table = screen.getByRole("table", { name: "Distances in edges from each root" });
+    const active = table.querySelectorAll("tr[data-active] td");
+    expect(Array.from(active, (cell) => cell.textContent)).toEqual(["1", "0", "2", "1", "1", "5"]);
+    fireEvent.click(screen.getByRole("button", { name: "Select root 3" }));
+    expect(screen.getByText("Root 3 · Sum of distances 9")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Reset root" }));
     expect(screen.getByText("Root 1 · Sum of distances 6")).toBeInTheDocument();
   });

@@ -14,7 +14,9 @@ const listCount = new RegExp(
 
 /** @param {string} query */
 export function requestedListCount(query) {
-  const request = query.trim().replace(/[’‘]/g, "'");
+  const request = query.trim().replace(/[’‘]/g, "'")
+    .replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1\s*$|(?![\s\S]))/gm, "")
+    .replace(/`[^`\n]*`/g, "");
   if (/\b(?:as|in|format(?:ted)? (?:as|in))\s+(?:an?\s+)?(?:json|csv|xml|(?:markdown\s+)?table|unnumbered list)\b|\bone (?:question|item) at a time\b/i.test(request)) return null;
   const requestStart = /(?:^|[.!?]\s+|\n)(?:please\s+)?(?:give|list|write|generate|create|make|suggest|show|provide|share|prepare|draft|offer|recommend|name|ask|I (?:want|need|would like)|(?:can|could|would) you (?:give|list|write|generate|create|suggest|show|provide|share|prepare|ask)|(?:(?:the\s+)?(?:top|best)|\d{1,2}))\b/i;
   if (!requestStart.test(request)) return null;
@@ -33,6 +35,33 @@ const bulletItem = /^ {0,3}[-*+]\s+(\S.*)$/;
 const artifact = /^(?:\*\*)?(?:Edit|svg|svgComparison)(?:\*\*)?$/i;
 const sources = /^(?:#{1,6}\s+)?(?:\*\*)?(?:[📚📖🔗]\s*)?(?:Sources|References|Further reading)[\s:]*?(?:\*\*)?\s*:?$/iu;
 const fence = /^ {0,3}(\x60{3,}|~{3,})/;
+
+/** Strip only known UI debris and empty lead-ins at the start of an answer.
+ * Hold a possible split prefix until we know whether it is real content.
+ * @param {(chunk:string) => void} emit
+ */
+export function cleanReplyStream(emit) {
+  const fillers = ["here are the requested items:", "**edit**", "**svg**", "svg", "**svgcomparison**"];
+  let pending = "";
+  let started = false;
+  function push(chunk) {
+    if (started) return emit(chunk);
+    pending += chunk;
+    while (pending) {
+      const end = pending.indexOf("\n");
+      const line = (end < 0 ? pending : pending.slice(0, end)).trim().toLowerCase();
+      if (end < 0 && pending.length < 100 && fillers.some((filler) => filler.startsWith(line))) return;
+      if (end >= 0 && (!line || fillers.includes(line))) {
+        pending = pending.slice(end + 1);
+        continue;
+      }
+      started = true;
+      emit(pending);
+      pending = "";
+    }
+  }
+  return { push, finish() { if (pending.trim()) emit(pending); } };
+}
 
 /**
  * Validate one completed list. Ignore fenced code and a trailing sources section.
@@ -71,7 +100,9 @@ export function normalizeCountedReply(reply, expected, { onlyList = false } = {}
   if (fenceMarker || items.length !== expected) return null;
   const numbered = items[0].number !== null;
   if (items.some((item, index) => item.number !== (numbered ? index + 1 : null))) return null;
-  const unique = new Set(items.map((item) => item.text.toLowerCase().replace(/[*_\x60]+/g, "").replace(/\s+/g, " ").trim()));
+  const unique = new Set(items.map((item) => item.text.toLowerCase().replace(/[*_\x60]+/g, "")
+    .replace(/^(?:question|problem|exercise|item)\s+\d+\s*[:.)-]\s*/, "")
+    .replace(/[.?!]+$/, "").replace(/\s+/g, " ").trim()));
   if (unique.size !== expected) return null;
 
   const prefix = lines.slice(0, items[0].index).filter((_, index) => !artifactLines.has(index)).join("\n").trim();
@@ -85,7 +116,10 @@ export function normalizeCountedReply(reply, expected, { onlyList = false } = {}
     const continuation = lines.slice(item.index + 1, end).join("\n").trimEnd();
     return (index + 1) + ". " + item.text + (continuation ? "\n" + continuation : "");
   }).join("\n");
-  if (onlyList) return body;
+  if (onlyList) {
+    if (/^\s*(?:[-*]\s+|#{1,4}\s+)?\**(?:answers?|solutions?|hints?)(?:\**\s*:|\**\s*$)/im.test(body)) return null;
+    return body;
+  }
   const references = sourcesStart < 0 ? "" : lines.slice(sourcesStart).join("\n");
   return [prefix, body, references].filter(Boolean).join("\n\n");
 }
