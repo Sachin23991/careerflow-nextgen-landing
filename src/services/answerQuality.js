@@ -2,7 +2,7 @@ const numberWords = [
   "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
   "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
 ];
-const itemKinds = "questions?|problems?|exercises?|examples?|tips?|steps?|reasons?|ideas?|options?|bullet(?: points?)?|tasks?|recommendations?|points?|fix(?:es)?|mistakes?|ways|answers?|solutions?";
+const itemKinds = "questions?|problems?|exercises?|examples?|tips?|steps?|reasons?|ideas?|options?|bullet(?: points?)?|tasks?|recommendations?|points?|fix(?:es)?|mistakes?|ways|answers?|solutions?|approach(?:es)?";
 const modifiers = "practice|interview|coding|behavioral|technical|numbered|short|beginner|intermediate|advanced|" +
   "common|distinct|sample|different|follow-up|resume|actionable|dfs|bfs|rerooting|tree|graph|dynamic programming";
 const listCount = new RegExp(

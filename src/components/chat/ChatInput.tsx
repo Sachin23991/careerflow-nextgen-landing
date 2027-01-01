@@ -12,7 +12,7 @@ const visualExamples = [
 const starters = [
   { icon: GraduationCap, title: "Visualize", text: "Teach me visually, step by step: " },
   { icon: PenLine, title: "Write", text: "Help me rewrite this for clarity and impact. Here’s my draft: " },
-  { icon: Code2, title: "Code", text: "Help me debug this code. Explain what’s going wrong and how to fix it.\n" },
+  { icon: Code2, title: "Code", text: "Review this code for correctness. If you find a bug, show a failing example and the smallest fix.\n" },
   { icon: Lightbulb, title: "Brainstorm", text: "Brainstorm five creative ideas for " },
 ];
 

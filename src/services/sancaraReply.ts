@@ -25,25 +25,57 @@ interface ReplyOptions {
   preferences?: typeof defaults;
 }
 
+function excerpt(content: string, limit: number) {
+  if (content.length <= limit) return content;
+  // Keep both the implementation and the trailing question or failing input.
+  const omitted = "\n[… middle omitted …]\n";
+  const head = Math.floor(limit * .65);
+  return content.slice(0, head).replace(/[\uD800-\uDBFF]$/, "") + omitted +
+    content.slice(head + omitted.length - limit).replace(/^[\uDC00-\uDFFF]/, "");
+}
+
 function recentContext(history: readonly ReplyContext[]) {
-  return history.slice(-10).map(({ role, content }, index, recent) => ({
+  const recent = history.slice(-10);
+  const lastUser = recent.map(({ role }) => role).lastIndexOf("user");
+  return recent.map(({ role, content }, index) => ({
     role,
-    content: content.slice(0, index === recent.length - 1 ? 6_000 : 2_400),
+    content: excerpt(content, index === lastUser || index === recent.length - 1 ? 6_000 : 2_400),
   }));
 }
 
+const snippet = /(?:^\s*(?:\x60{3}|~~~|#include\s*[<"]|(?:async\s+)?(?:def|function|class)\s+\w+)|[;{}]\s*$)/im;
+const review = /\b(?:debug(?:ging)?|(?:review|fix|check|explain) (?:my |this |the )?code|stack trace|compiler error|wrong answer|runtime error)\b/i;
+
+function codingRequest(turn: AssistantTurn) {
+  return snippet.test(turn.message) || review.test(turn.message) ||
+    turn.history.slice(-3).some(({ role, content }) => role === "user" && (snippet.test(content) || review.test(content)));
+}
+
+function pendingApproaches(query: string, history: readonly ReplyContext[]) {
+  const [request, clarification] = history.slice(-2);
+  if (request?.role !== "user" || clarification?.role !== "assistant" ||
+      !snippet.test(query) || /\b(?:only|instead|forget|skip|just)\b/i.test(query) ||
+      !/\bapproach(?:es)?\b/i.test(request.content) ||
+      !/\b(?:send|paste|share|provide|see|show)\b.{0,65}\b(?:code|snippet|implementation)\b/i.test(clarification.content)) return null;
+  const count = requestedListCount(request.content);
+  return count && !normalizeCountedReply(clarification.content, count) ? count : null;
+}
+
 function legacyPrompt(turn: AssistantTurn) {
+  // The hosted legacy router treats "latest" and "cite" anywhere in a message
+  // as requests for web research. Keep those words out of our own wrapper.
   return [
     turn.history.length && "Recent context only:\n" + JSON.stringify(turn.history),
+    codingRequest(turn) && "For code review, lead with a short verdict. Check the actual operations even if a prior reply was wrong. For a bug, quote the exact expression, demonstrate a failing input or diagnostic, then give the minimal fix. Check that the suggested change is not already present. Separate conditional risks from proven defects. If correct, give one reason and ask one short question about the failing case. Never claim execution without test results. Give any requested approaches as distinct efficient algorithms with costs, even if code is still missing. Avoid boilerplate.",
     turn.language && "Write in " + turn.language + " unless requested otherwise.",
     turn.format && "Default response format: " + turn.format + ".",
     turn.visual && "Give a brief takeaway followed by a two-column Markdown table. For a process use 2–8 rows of stage name and what changes. For comparable nonnegative quantities use label and number with the shared unit in the header. Use only supported values. Follow any explicit format instead.",
     turn.voice && "Infer clear transcription mistakes from context. If something remains ambiguous, answer the other parts first, then ask a focused follow-up.",
     turn.voice && "Lead with a short conversational answer. Put longer details afterward. Keep links and code in the text.",
-    turn.expected_count !== null && "Use a numbered list with exactly " + turn.expected_count + " distinct entries for the requested list.",
+    turn.expected_count !== null && "Use a numbered list with exactly " + turn.expected_count + " distinct entries for the requested list. Answer any other parts in separate paragraphs.",
     turn.questions_only && "Start with the requested questions and leave out the solutions and introduction.",
     turn.draft && "Replace this incomplete draft:\n" + turn.draft,
-    turn.history.length || turn.draft ? "Latest request (takes priority):\n" + turn.message : turn.message,
+    turn.history.length || turn.draft ? "User request (takes priority):\n" + turn.message : turn.message,
   ].filter(Boolean).join("\n\n");
 }
 
@@ -77,7 +109,8 @@ export async function streamSancaraReply(
   { signal, voice = false, history = [], preferences = defaults }: ReplyOptions = {},
 ) {
   signal?.throwIfAborted();
-  const count = requestedListCount(query.replace(/^\s*(?:(?:um+|uh+|well)[,.]?\s+)+/i, ""));
+  const count = requestedListCount(query.replace(/^\s*(?:(?:um+|uh+|well)[,.]?\s+)+/i, "")) ??
+    pendingApproaches(query, history);
   const onlyList = count !== null && /\b(?:only (?:the )?questions|questions? only|(?:without|no|skip the)\s+(?:answers?|solutions?))\b/i.test(query) &&
     !/\b(?:sources?|links?|also|and then)\b/i.test(query);
   const turn: AssistantTurn = {

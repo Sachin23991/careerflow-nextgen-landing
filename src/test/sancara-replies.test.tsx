@@ -23,6 +23,61 @@ function mockReply(...chunks: string[]) {
 }
 
 describe("Sancara answer quality", () => {
+  it("answers the independent request for two approaches while asking for missing code", async () => {
+    const request = "Help me debug this code. Explain what’s going wrong and how to fix it.\ngive me 2 dfs approach";
+    const answer = "1. Use recursive DFS.\n2. Use an explicit stack.\n\nCould you share the code?";
+    mockReply(answer);
+    const receive = vi.fn();
+    await streamSancaraReply(request, "debug", receive);
+    expect(receive).toHaveBeenCalledWith(answer);
+    expect(provider.mock.calls[0][3]?.assistant).toMatchObject({ message: request, expected_count: 2 });
+    expect(provider.mock.calls[0][0]).toContain("even if code is still missing");
+  });
+
+  it("retains the user's implementation after an assistant response and asks for evidence", async () => {
+    const code = "#include <vector>\n" + "// comment\n".repeat(300) + "for (int i=2; i<=n; ++i) check(i);";
+    const history = [
+      { role: "user" as const, content: code },
+      { role: "assistant" as const, content: "You need to skip the root." },
+    ];
+    mockReply("The loop already starts at 2.");
+    await streamSancaraReply("give me teh error in thius", "debug", vi.fn(), { history });
+    const [prompt, , , options] = provider.mock.calls[0];
+    expect(prompt).toContain("quote the exact expression");
+    expect(prompt).not.toMatch(/latest|cite|verify|web search|sources/i);
+    expect(prompt).toContain("suggested change is not already present");
+    expect(prompt).toContain("for (int i=2;");
+    expect(options?.assistant).toMatchObject({ history, expected_count: null });
+  });
+
+  it("completes an unanswered approach request when the requested code arrives", async () => {
+    const history = [
+      { role: "user" as const, content: "Help me debug this code. Give me two DFS approaches." },
+      { role: "assistant" as const, content: "Please send your code." },
+    ];
+    const code = "def walk(u):\n    print(u)\n    for v in children[u]: walk(v)";
+    mockReply("The tree traversal works.\n\n1. Recursive DFS.\n2. Explicit stack.");
+    await streamSancaraReply(code, "debug", vi.fn(), { history });
+    expect(provider.mock.calls[0][3]?.assistant).toMatchObject({ expected_count: 2 });
+    mockReply("The tree traversal works.");
+    await streamSancaraReply(code + "\nOnly check correctness.", "debug", vi.fn(), { history });
+    expect(provider.mock.calls[1][3]?.assistant).toMatchObject({ expected_count: null });
+    mockReply("The tree traversal works.");
+    await streamSancaraReply(code, "debug", vi.fn(), { history: [history[0], {
+      role: "assistant", content: "1. Recursion.\n2. Explicit stack.\nPlease send your code.",
+    }] });
+    expect(provider.mock.calls[2][3]?.assistant).toMatchObject({ expected_count: null });
+  });
+
+  it("marks shortened code and preserves its final failing example within the API limit", async () => {
+    const content = "def test():\n" + "    pass\n".repeat(850) + "assert test() == 2";
+    mockReply("The function returns None.");
+    await streamSancaraReply("Why?", "debug", vi.fn(), { history: [{ role: "user", content }] });
+    const turn = provider.mock.calls[0][3]?.assistant as { history: { content: string }[] };
+    expect(turn.history[0].content).toHaveLength(6000);
+    expect(turn.history[0].content).toMatch(/^def test[\s\S]+middle omitted[\s\S]+assert test\(\) == 2$/);
+  });
+
   it("recognizes explicit counts without forcing a list on approximate, conflicting, or custom-format requests", () => {
     expect(requestedListCount(originalRequest)).toBe(10);
     expect(requestedListCount("My DFS fails on a long chain. Give me 3 fixes.")).toBe(3);

@@ -29,6 +29,22 @@ async def take_text(response):
 
 
 class PromptTests(unittest.TestCase):
+    def test_code_review_uses_user_code_even_after_misleading_advice(self):
+        code = "def total(values):\n    result = 0\n    for x in values: result += x\n    return result"
+        turn = GeneralTurn(
+            message="What exactly went wrong?",
+            history=[
+                ConversationMessage(role="user", content=code),
+                ConversationMessage(role="assistant", content="You forgot to initialize result."),
+            ],
+        )
+        payload = generation_payload(turn)
+        self.assertEqual(payload["contents"][0]["parts"][0]["text"], code)
+        guidance = payload["systemInstruction"]["parts"][0]["text"]
+        self.assertIn("proposed fix is not already present", guidance)
+        self.assertIn("failing input or diagnostic", guidance)
+        self.assertNotIn("forgot to initialize", guidance)
+
     def test_response_defaults_are_separate_from_the_user_message(self):
         turn = GeneralTurn(message="Explain recursion.", language="Hindi", format="Summary")
         payload = generation_payload(turn)

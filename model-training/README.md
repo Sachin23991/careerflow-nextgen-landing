@@ -16,7 +16,7 @@ For exact-count Markdown lists, the app checks the completed list before showing
 
 ## Dataset
 
-[Training examples](examples/) contains 24 reviewed requests and target answers. [Validation examples](validation/holdout.md) contains eight separate requests. Each example has a unique level-two heading and two level-three headings, User and Assistant. The original incident is one training example and an app regression case. Use the held-out cases to measure behavior outside that example.
+[Training examples](examples/) contains 26 reviewed requests and target answers. [Validation examples](validation/holdout.md) contains nine separate requests. Each example has a unique level-two heading and two level-three headings, User and Assistant. The original incident is one training example and an app regression case. Use the held-out cases to measure behavior outside that example.
 
 Run the exporter from the project root after editing an example or the guidance.
 

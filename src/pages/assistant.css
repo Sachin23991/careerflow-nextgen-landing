@@ -89,28 +89,6 @@
 .chat-layout[data-welcome] .chat-content { padding-block: 18px 30px; }
 .chat-layout[data-welcome] .chat-composer { margin-bottom: auto; padding-top: 0; }
 .chat-start { text-align: center; }
-.sancara-mark {
-  width: clamp(155px, 29vh, 270px);
-  height: auto;
-  margin: 0 auto 10px;
-  position: relative;
-}
-.sancara-mark canvas { display: block; width: 100%; height: auto; }
-.sancara-knot { position: absolute; inset: 0; }
-.sancara-knot canvas { filter: drop-shadow(0 12px 12px #093e3020); }
-.sancara-mark:has(.sancara-knot canvas) > canvas { visibility: hidden; }
-.sancara-mark button {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  color: var(--chat-secondary);
-  border-radius: 50%;
-}
-.sancara-mark button:hover { background: var(--chat-wash); }
 @media (prefers-reduced-motion: no-preference) {
   .chat-start h1, .chat-input, .chat-prompts { animation: chat-appear .35s ease-out; }
   .chat-prompts { animation-delay: .07s; animation-fill-mode: backwards; }

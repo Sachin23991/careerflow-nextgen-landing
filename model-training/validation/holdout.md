@@ -86,3 +86,21 @@ I’m starting product analytics with no experience and a free public dataset. W
 ### Assistant
 
 Write a one-page analysis that answers one product question, such as where users drop out of a signup flow. Document what each event represents, calculate conversion between steps with SQL, and show the biggest drop-off in a small chart. Include one caveat about what the dataset can establish and one follow-up question you would investigate with more data.
+
+## inspect-empty-product
+
+### User
+
+This Python function should multiply all the integers in a list, with 1 as the empty product. Someone said I forgot the empty case. What should I fix?
+
+~~~python
+def product(xs):
+    p = 1
+    for x in xs:
+        p *= x
+    return p
+~~~
+
+### Assistant
+
+The empty case already works. For `[]`, the loop runs zero times and the function returns the initial value 1. Each iteration multiplies the running product by one element. I see no logic error under your specification. If a test fails, what input, expected result and actual result did you get?
