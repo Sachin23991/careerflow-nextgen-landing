@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@/lib/theme-context";
@@ -64,7 +64,26 @@ describe("CareerFlow homepage", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(screen.getByRole("button", { name: "Disable page motion" }));
     expect(container.querySelector(".landing")).toHaveAttribute("data-paused", "true");
+    expect(container.querySelector(".journey")).toHaveAttribute("data-still", "true");
     fireEvent.click(screen.getByRole("button", { name: "Enable page motion" }));
     expect(container.querySelector(".landing")).not.toHaveAttribute("data-paused");
+    expect(container.querySelector(".journey")).not.toHaveAttribute("data-still");
+  });
+
+  it("provides real chapter and tool links without a 3D renderer", () => {
+    const { container } = openHome();
+    const route = screen.getByRole("navigation", { name: "Journey chapters" });
+    expect(container.querySelector(".journey")).not.toHaveAttribute("data-ready");
+    const destinations = [
+      ["Sancara", "/career-assistant"],
+      ["Resume", "/resume-builder/builder"],
+      ["Opportunities", "/dashboard"],
+    ];
+    for (const [name, href] of destinations) {
+      const link = within(route).getByRole<HTMLAnchorElement>("link", { name });
+      const section = container.querySelector(link.hash);
+      expect(section).toHaveClass("landing-chapter");
+      expect(section?.querySelector("a")).toHaveAttribute("href", href);
+    }
   });
 });

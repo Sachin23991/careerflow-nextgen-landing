@@ -1,13 +1,29 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, AudioLines, ChevronDown, Menu, Mic, Pause, Play, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, MountainSnow, Compass, ChevronDown, Menu, Mic, Pause, Play, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTheme } from "@/lib/theme-context";
-import { SancaraMark } from "@/components/chat/SancaraMark";
+import { Ambience } from "@/components/landing/Ambience";
+import { Journey } from "@/components/landing/Journey";
 import "./landing.css";
 
 // React 18 forwards this native image hint using the lowercase HTML spelling.
 const heroPriority = { fetchpriority: "high" };
+
+// A separate foreground plane moves past the viewer as the trail descends.
+const treeLine = (
+  <svg className="trail-forest" viewBox="0 0 1440 180" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <path id="trail-fir" d="M0 0l-5 20 3-1-8 14 4-1-7 11 6-1-9 14 7-2-10 16 8-2-11 15 9-2-10 12 20-4v15h6V89l20 5-11-13 8 2-9-13 7 2-9-17 7 3-9-15 6 1-9-13 5 2-8-15 3 2z" />
+    </defs>
+    {Array.from({ length: 118 }, (_, i) => {
+      const x = i * 12.4;
+      const scale = (.66 + .6 * Math.cos(x / 220) ** 2) * (.87 + .34 * Math.sin(i * 117));
+      return <use key={i} href="#trail-fir" transform={`translate(${x} ${167 - 92 * scale}) scale(${scale})`} />;
+    })}
+    <path d="M0 149Q720 172 1440 149V180H0Z" />
+  </svg>
+);
 
 const questions = [
   ["Can I try the assistant without signing in?", "Yes. You can chat, use voice on a supported browser, and export the current conversation. Sign in to revisit saved chats later."],
@@ -24,7 +40,7 @@ const practicePrompts = [
   "What would you like to learn in your next role, and why?",
 ];
 
-function PracticeChapter({ paused }: { paused: boolean }) {
+function PracticeChapter() {
   const [index, setIndex] = useState(0);
   const prompt = practicePrompts[index];
   function change(delta: number) {
@@ -34,12 +50,11 @@ function PracticeChapter({ paused }: { paused: boolean }) {
     <section id="features" className="landing-chapter voice-chapter" aria-labelledby="practice-title">
       <div className="landing-wrap">
         <div className="chapter-copy">
-          <span>01 / Sancara AI</span>
+          <span><b>I</b> Sancara AI</span>
           <h2 id="practice-title">Practice <em>out loud.</em></h2>
           <p>Pick an interview question. Rehearse your answer by voice or text, get feedback, and try again with Sancara.</p>
         </div>
         <div className="voice-demo" role="group" aria-label="Sample interview questions">
-          <SancaraMark suspended={paused} />
           <div aria-live="polite" aria-atomic="true">
             <blockquote key={prompt}>“{prompt}”</blockquote>
           </div>
@@ -57,32 +72,11 @@ function PracticeChapter({ paused }: { paused: boolean }) {
   );
 }
 
-function ResumePreview() {
-  return (
-    <div className="paper-stack" aria-hidden="true">
-      <div className="paper-back" />
-      <div className="paper-front">
-        <b>Maya Patel</b>
-        Product Designer
-        <strong>Experience</strong>
-        <div>Designer · Studio North</div>
-        <p>Redesigned the mobile checkout and reduced the number of steps from seven to four.</p>
-        <strong>Selected project</strong>
-        <div>Transit for everyone</div>
-        <p>Tested a new route planner with commuters who use screen readers.</p>
-        <strong>Skills</strong>
-        Research, prototyping, accessibility
-      </div>
-    </div>
-  );
-}
-
 export default function Index() {
   const { isDark } = useTheme();
   const [paused, setPaused] = useState(false);
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
-  const main = useRef<HTMLElement>(null);
   const header = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -94,20 +88,6 @@ export default function Index() {
     return () => document.removeEventListener("pointerdown", dismiss);
   }, [open]);
 
-  // Older browsers get one entrance per chapter without a scroll handler.
-  useEffect(() => {
-    if (!main.current || typeof IntersectionObserver === "undefined" ||
-        window.CSS?.supports?.("animation-timeline: view()")) return;
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add("in-view");
-        observer.unobserve(entry.target);
-      }
-    });
-    main.current.querySelectorAll(".landing-chapter").forEach((chapter) => observer.observe(chapter));
-    return () => observer.disconnect();
-  }, []);
 
   return (
     <div className="landing" id="top" data-paused={paused || undefined}>
@@ -122,7 +102,7 @@ export default function Index() {
       }}>
         <div className="landing-wrap landing-nav">
           <Link to="/" className="landing-brand">
-            <span><AudioLines size={22} aria-hidden="true" /></span>CareerFlow
+            <span><MountainSnow size={22} aria-hidden="true" /></span>CareerFlow
           </Link>
           <button type="button" className="landing-menu" aria-label="Navigation menu" ref={menu}
             aria-controls="landing-links" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -141,12 +121,14 @@ export default function Index() {
         </div>
       </header>
 
-      <main id="main" ref={main}>
+      <main id="main">
         <section className="landing-hero" aria-labelledby="landing-title">
           <img className="landing-scene" src={isDark ? "/career-moonrise.webp" : "/career-horizon.webp"} width={1672} height={941} alt="" {...heroPriority} />
           <div className="trail-lights" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div>
+          {treeLine}
           <div className="landing-wrap">
             <div className="hero-words">
+              <div className="hero-compass"><Compass size={18} aria-hidden="true" /> Your AI career guide</div>
               <h1 id="landing-title">Find your next <em>career move.</em></h1>
               <p>Practice interviews with an AI coach, build your resume, and discover jobs that fit your skills.</p>
               <div className="landing-actions">
@@ -160,45 +142,43 @@ export default function Index() {
             </div>
           </div>
           <div className="landing-wrap landing-scroll">
-            <a href="#features"><ArrowDown size={16} />Scroll to explore</a>
-            <button onClick={() => setPaused(!paused)} aria-label={paused ? "Enable page motion" : "Disable page motion"}>
-              {paused ? <Play size={16} /> : <Pause size={16} />}
-            </button>
+            <a href="#features"><span><ArrowDown size={18} /></span> Scroll to explore</a>
           </div>
         </section>
 
-        <PracticeChapter paused={paused} />
+        <Journey paused={paused}>
+          <PracticeChapter />
 
-        <section id="how-it-works" className="landing-chapter paper-chapter">
-          <div className="landing-wrap">
-            <div className="chapter-copy">
-              <span>02 / Resume builder</span>
-              <h2>Make your <em>work count.</em></h2>
-              <p>Choose a template, highlight what changed because of your work, and preview the result before saving a PDF.</p>
-              <div className="landing-actions">
-                <Link to="/resume-builder/builder" className="landing-button">Build my resume <ArrowRight size={17} /></Link>
-                <Link to="/resume-builder#templates" className="template-link">View templates</Link>
+          <section id="how-it-works" className="landing-chapter paper-chapter">
+            <div className="landing-wrap">
+              <div className="chapter-copy">
+                <span><b>II</b> Resume builder</span>
+                <h2>Make your <em>work count.</em></h2>
+                <p>Choose a template, highlight what changed because of your work, and preview the result before saving a PDF.</p>
+                <div className="landing-actions">
+                  <Link to="/resume-builder/builder" className="landing-button">Build my resume <ArrowRight size={17} /></Link>
+                  <Link to="/resume-builder#templates" className="template-link">View templates</Link>
+                </div>
               </div>
             </div>
-            <ResumePreview />
-          </div>
-        </section>
+          </section>
 
-        <section id="explore" className="landing-chapter city-chapter">
-          <img className="landing-scene" src="/career-city.webp" width={1672} height={941} alt="" loading="lazy" />
-          <div className="landing-wrap">
-            <div className="chapter-copy">
-              <span>03 / Opportunities</span>
-              <h2>See what’s <em>out there.</em></h2>
-              <p>Explore jobs and courses, find a mentor, or compare your resume with a job description.</p>
-              <Link to="/dashboard" className="landing-button">Open dashboard <ArrowRight size={17} /></Link>
+          <section id="explore" className="landing-chapter city-chapter">
+            <div className="landing-wrap">
+              <div className="chapter-copy">
+                <span><b>III</b> Opportunities</span>
+                <h2>See what’s <em>out there.</em></h2>
+                <p>Explore jobs and courses, find a mentor, or compare your resume with a job description.</p>
+                <Link to="/dashboard" className="landing-button">Open dashboard <ArrowRight size={17} /></Link>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        </Journey>
 
-        <section id="faq" className="landing-wrap landing-section landing-faq" aria-labelledby="faq-title">
-          <h2 id="faq-title">Common questions</h2>
-          <div>
+        <section id="faq" className="landing-faq" aria-labelledby="faq-title">
+          <img src="/career-city.webp" width={1672} height={941} loading="lazy" alt="" />
+          <div className="landing-wrap">
+            <h2 id="faq-title">Common <em>questions</em></h2>
             {questions.map(([question, answer]) => (
               <details key={question}>
                 <summary>{question}<ChevronDown size={18} aria-hidden="true" /></summary>
@@ -209,9 +189,16 @@ export default function Index() {
         </section>
       </main>
 
+      <div className="landing-controls" role="group" aria-label="Experience settings">
+        <Ambience />
+        <button type="button" onClick={() => setPaused(!paused)} aria-label={paused ? "Enable page motion" : "Disable page motion"}
+          title={paused ? "Enable page motion" : "Disable page motion"}>
+          {paused ? <Play size={15} /> : <Pause size={15} />}
+        </button>
+      </div>
       <footer className="landing-footer">
         <div className="landing-wrap">
-          <a href="#top" className="landing-brand"><span><AudioLines size={20} /></span>CareerFlow</a>
+          <a href="#top" className="landing-brand"><span><MountainSnow size={20} /></span>CareerFlow</a>
           <Link to="/career-assistant">Career assistant</Link>
           <Link to="/resume-builder">Resume builder</Link>
           <Link to="/login">Sign in</Link>
