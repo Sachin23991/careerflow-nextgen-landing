@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AudioLines, FileText, LayoutGrid, Mic } from "lucide-react";
+import { MountainSnow, FileText, LayoutGrid, Mic } from "lucide-react";
 import { Link, NavLink } from "react-router-dom";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import "./workspace.css";
@@ -15,7 +15,7 @@ export function WorkspaceHeader({ actions }: { actions?: ReactNode }) {
     <header className="work-header">
       <div className="work-header-inner">
         <Link to="/" className="work-brand">
-          <span className="work-brand-mark"><AudioLines size={21} strokeWidth={2.2} aria-hidden="true" /></span>
+          <span className="work-brand-mark"><MountainSnow size={21} strokeWidth={2.2} aria-hidden="true" /></span>
           <span>CareerFlow</span>
         </Link>
         <nav className="work-nav" aria-label="Workspace">

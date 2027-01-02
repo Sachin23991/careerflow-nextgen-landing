@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, AudioLines, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, MountainSnow, Eye, EyeOff } from "lucide-react";
 import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
@@ -123,7 +123,7 @@ export default function AuthContainer({ initialView = "login" }: { initialView?:
   return (
     <main className="auth-page">
       <header className="auth-header">
-        <Link to="/"><AudioLines size={22} aria-hidden="true" /> CareerFlow</Link>
+        <Link to="/"><span><MountainSnow size={21} aria-hidden="true" /></span> CareerFlow</Link>
         <ThemeToggle />
       </header>
       <section className="auth-panel" aria-labelledby="auth-title">

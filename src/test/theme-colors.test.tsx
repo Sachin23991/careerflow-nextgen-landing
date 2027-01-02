@@ -8,11 +8,17 @@ describe('Theme Color Values Unit Tests', () => {
    */
 
   it("keeps the default and dark color palettes distinct", () => {
-    expect(themes["apple-light"].colors.background).toBe("#FFFFFF");
-    expect(themes["apple-light"].colors.foreground).toBe("#1D1D1F");
-    expect(themes["apple-dark"].colors.background).toBe("#000000");
-    expect(themes["apple-dark"].colors.foreground).toBe("#F5F5F7");
+    expect(themes["apple-light"].colors.background).toBe("#FBF7EE");
+    expect(themes["apple-light"].colors.foreground).toBe("#102F27");
+    expect(themes["apple-dark"].colors.background).toBe("#081C26");
+    expect(themes["apple-dark"].colors.foreground).toBe("#FFF7E8");
     expect(themes["apple-dark"].isDark).toBe(true);
+  });
+
+  it("keeps saved legacy choices on the shared palette", () => {
+    for (const theme of Object.values(themes)) {
+      expect(theme.colors).toEqual(themes[theme.isDark ? "apple-dark" : "apple-light"].colors);
+    }
   });
 
   describe('Theme Structure Validation', () => {
@@ -117,8 +123,8 @@ describe('Theme Color Values Unit Tests', () => {
       const light = themes['apple-light'];
       const heroGradient = light.colors.gradient.hero;
       
-      // Should progress from light to lighter colors
-      expect(heroGradient).toEqual(['#FFFFFF', '#F0F7FF', '#E8F0FE']);
+      // Match the light landscape and page background
+      expect(heroGradient).toEqual(['#FFE9BF', '#F9DBAD', light.colors.background]);
     });
   });
 });

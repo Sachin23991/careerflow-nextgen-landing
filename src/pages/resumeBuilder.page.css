@@ -59,21 +59,6 @@
 .resume-template-frame[data-template="minimalist"] .resume-template-art-header { padding: 18px 14px 11px; border-color: #ece9e4; }
 .resume-template-frame[data-template="ats"] .resume-template-art-body i { border-radius: 0; background: #c3c8c9; }
 
-.resumeBuilderRoot {
-  --primary: var(--work-action);
-  --primary-foreground: var(--work-action-text);
-  --card: var(--work-white);
-  --card-foreground: var(--work-ink);
-  --background: var(--work-surface);
-  --foreground: var(--work-ink);
-  --muted-foreground: var(--work-muted);
-  --muted: var(--work-tint);
-  --secondary: var(--work-tint);
-  --secondary-foreground: var(--work-ink);
-  --accent: var(--work-tint);
-  --accent-foreground: var(--work-ink);
-  --border: var(--work-line);
-}
 .resume-workspace-grid {
   display: grid;
   grid-template-columns: minmax(170px, 190px) minmax(0, 1fr) minmax(205px, 245px);
@@ -142,9 +127,10 @@
 .resume-editor-panel:focus-visible { box-shadow: inset 0 0 0 2px var(--work-action), var(--work-shadow); }
 .resume-editor-panel > div > .text-center { text-align: left; }
 .resume-editor-panel > div > div > h2, .resume-final-heading h2 {
-  font-size: clamp(24px, 3.4vw, 36px);
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3.4vw, 38px);
   line-height: 1.17;
-  font-weight: 730;
+  font-weight: 400;
   letter-spacing: -.047em;
 }
 .resume-editor-panel > div > div > p.text-muted-foreground { font-size: 14px; line-height: 1.6; }

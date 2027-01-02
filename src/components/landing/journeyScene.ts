@@ -5,8 +5,8 @@ import {
 } from "three";
 import { glowTexture, island, spacing } from "./island";
 
-export function createJourney(canvas: HTMLCanvasElement) {
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
+export function createJourney(canvas: OffscreenCanvas) {
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false, failIfMajorPerformanceCaveat: true, powerPreference: "low-power" });
   const scene = new Scene();
   const camera = new PerspectiveCamera(36, 1, .1, 85);
   const fog = new FogExp2(0x0a2938, .015);
@@ -50,16 +50,19 @@ export function createJourney(canvas: HTMLCanvasElement) {
   let pixelLimit = 1024;
   let slowFrames = 0;
   let lastDraw = 0;
-  function resize() {
-    const { clientWidth: width, clientHeight: height } = canvas;
+  let width = 0, height = 0, densityLimit = 1;
+  function resize(w = width, h = height, ratio = densityLimit) {
+    width = w;
+    height = h;
+    densityLimit = ratio;
     if (!width || !height) return;
-    const density = Math.min(devicePixelRatio, 1.5, pixelLimit / Math.max(width, height));
-    renderer.setSize(Math.round(width * density), Math.round(height * density), false);
+    const density = Math.min(densityLimit, 1.5, pixelLimit / Math.max(width, height));
+    const wPixels = Math.round(width * density), hPixels = Math.round(height * density);
+    if (canvas.width !== wPixels || canvas.height !== hPixels) renderer.setSize(wPixels, hPixels, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     distance = Math.max(18.8, 19.1 / camera.aspect);
   }
-  resize();
   const mint = new Color("#43ffe0"), amber = new Color("#ffbe62");
   function draw(progress: number, time: number, pointerX: number, pointerY: number) {
     // Back off on slower GPUs, ignoring isolated pauses such as tab switches.
@@ -67,7 +70,7 @@ export function createJourney(canvas: HTMLCanvasElement) {
     const elapsed = now - lastDraw;
     lastDraw = now;
     slowFrames = elapsed > 64 && elapsed < 1000 ? slowFrames + 1 : 0;
-    if (slowFrames >= 8 && pixelLimit > 540) {
+    if (slowFrames >= 5 && pixelLimit > 540) {
       slowFrames = 0;
       pixelLimit = Math.max(540, Math.round(pixelLimit * .75));
       resize();

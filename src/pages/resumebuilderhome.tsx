@@ -16,7 +16,7 @@ export default function ResumeBuilderHome() {
     <div className="workspace">
       <WorkspaceHeader />
       <main className="work-wrap work-main">
-        <WorkspaceHero title="Resume builder" motion="scene" description="Build a resume around the work you want next. Edit it section by section, preview your draft, and export a PDF.">
+        <WorkspaceHero title="Resume builder" description="Build a resume around the work you want next. Edit it section by section, preview your draft, and export a PDF.">
           <Link className="work-cta" to="/resume-builder/builder" data-testid="button-get-started">Open the editor <ArrowRight size={17} aria-hidden="true" /></Link>
           <a className="work-cta work-cta-secondary" href="#templates" data-testid="button-view-templates"><LayoutTemplate size={17} aria-hidden="true" /> View templates</a>
         </WorkspaceHero>

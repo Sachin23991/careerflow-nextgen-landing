@@ -1,14 +1,18 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ResumeProvider } from "@/lib/resume-context";
 import { ThemeProvider } from "@/lib/theme-context";
 import ResumeBuilder from "@/pages/ResumeBuilder";
 import ResumeBuilderHome from "@/pages/resumebuilderhome";
+import Dashboard from "@/pages/Dashboard";
+
+vi.mock("@/firebaseAuth", () => ({ auth: {} }));
 
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
+  localStorage.removeItem("careerflow-theme");
 });
 
 function openWorkspace(path: string) {
@@ -16,6 +20,7 @@ function openWorkspace(path: string) {
     <ThemeProvider>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
+          <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/resume-builder" element={<ResumeBuilderHome />} />
           <Route path="/resume-builder/builder" element={<ResumeProvider><ResumeBuilder /></ResumeProvider>} />
         </Routes>
@@ -25,6 +30,18 @@ function openWorkspace(path: string) {
 }
 
 describe("resume workspace", () => {
+  it("carries the theme from the dashboard into the gallery and the editor", () => {
+    openWorkspace("/dashboard");
+    fireEvent.click(screen.getByRole("button", { name: "Switch to dark theme" }));
+    fireEvent.click(screen.getByRole("link", { name: "Resume builder" }));
+    expect(screen.getByRole("button", { name: "Switch to light theme" })).toBeVisible();
+    fireEvent.click(screen.getByRole("link", { name: "Open the editor" }));
+    expect(document.documentElement).toHaveClass("dark");
+    fireEvent.click(screen.getByRole("button", { name: "Switch to light theme" }));
+    fireEvent.click(screen.getByRole("link", { name: "Dashboard" }));
+    expect(screen.getByRole("button", { name: "Switch to dark theme" })).toBeVisible();
+  });
+
   it("applies the template selected from the gallery when opening the editor", () => {
     openWorkspace("/resume-builder");
     fireEvent.click(screen.getByRole("link", { name: /Minimalist/ }));

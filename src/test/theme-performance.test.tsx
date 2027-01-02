@@ -36,6 +36,20 @@ afterEach(() => {
 });
 
 describe("theme updates", () => {
+  it("syncs the shared surfaces when another tab changes the theme", () => {
+    render(<ThemeProvider><ThemeControls /></ThemeProvider>);
+    localStorage.setItem("careerflow-theme", "apple-dark");
+    fireEvent(window, new StorageEvent("storage", { key: "careerflow-theme" }));
+    const root = document.documentElement;
+    expect(root).toHaveClass("dark");
+    expect(root.style.getPropertyValue("--card")).toBe(themes["apple-dark"].colors.card);
+    expect(root.style.getPropertyValue("--muted-foreground")).toBe(themes["apple-dark"].colors.mutedForeground);
+    localStorage.removeItem("careerflow-theme");
+    fireEvent(window, new StorageEvent("storage", { key: "careerflow-theme" }));
+    expect(root).not.toHaveClass("dark");
+    expect(root.style.getPropertyValue("--card")).toBe(themes["apple-light"].colors.card);
+  });
+
   it("applies the colors immediately and completes the transition after 300ms", () => {
     render(<ThemeProvider><ThemeControls /></ThemeProvider>);
     switchTo("Green");

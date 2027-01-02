@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ThemeName, ThemeConfig, themes, defaultTheme } from './theme-config';
 
 interface ThemeContextType {
@@ -51,28 +51,25 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
     if (stored) setCurrentTheme(stored);
   }, [storageKey]);
 
-  // Apply theme to CSS custom properties
   useEffect(() => {
+    function sync(event: StorageEvent) {
+      if (event.key === storageKey || event.key === null) setCurrentTheme(storedTheme(storageKey) ?? propDefaultTheme);
+    }
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [storageKey, propDefaultTheme]);
+
+  useLayoutEffect(() => {
     const theme = themes[currentTheme];
     const root = document.documentElement;
-
-    // Apply theme colors as CSS custom properties
-    root.style.setProperty('--background', theme.colors.background);
-    root.style.setProperty('--foreground', theme.colors.foreground);
-    root.style.setProperty('--primary', theme.colors.primary);
-    root.style.setProperty('--primary-foreground', theme.colors.primaryForeground);
-    root.style.setProperty('--secondary', theme.colors.secondary);
-    root.style.setProperty('--secondary-foreground', theme.colors.secondaryForeground);
-    root.style.setProperty('--accent', theme.colors.accent);
-    root.style.setProperty('--accent-foreground', theme.colors.accentForeground);
-    root.style.setProperty('--muted', theme.colors.muted);
-    root.style.setProperty('--border', theme.colors.border);
-
-    // Set muted-foreground based on theme brightness
     const isDarkTheme = theme.isDark;
-    root.style.setProperty('--muted-foreground', isDarkTheme ? '#CBD5E1' : '#64748B');
-    root.style.setProperty('--card', isDarkTheme ? '#1E293B' : '#FFFFFF');
-    root.style.setProperty('--card-foreground', isDarkTheme ? '#F8FAFC' : '#0F172A');
+    root.style.colorScheme = isDarkTheme ? "dark" : "light";
+    for (const [key, value] of Object.entries(theme.colors)) {
+      if (typeof value === "string") {
+        const property = key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+        root.style.setProperty("--" + property, value);
+      }
+    }
 
     // Apply gradient colors
     root.style.setProperty(

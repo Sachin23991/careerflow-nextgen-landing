@@ -1,132 +1,39 @@
-/* Google Fonts – Inter for clean modern typography */
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* ============================================================
-   CareerFlow – Apple / Tesla Inspired Design System
-   Premium, minimal, cinematic aesthetics + Rich Animations
-   ============================================================ */
-
-:root {
-  --border: rgba(0, 0, 0, 0.08);
-  --navbar-height: 56px;
-  --section-spacing: 120px;
-  --transition-smooth: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-  --transition-fast: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
 @layer base {
   :root {
-    --background: #FFFFFF;
-    --foreground: #1D1D1F;
-    --primary: #2563EB;
-    --secondary: #F5F5F7;
-    --accent: #0071E3;
-    --muted: #86868B;
-    --border: #D2D2D7;
-
-    --text-primary: #1D1D1F;
-    --text-secondary: #424245;
-    --text-tertiary: #6E6E73;
-    --text-muted: #86868B;
-    --card-bg: #FFFFFF;
-    --card-border: #D2D2D7;
-
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 11%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 11%;
-    --primary-foreground: 0 0% 100%;
-    --secondary-foreground: 0 0% 11%;
-    --muted-foreground: 0 0% 45%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 100%;
-    --input: 0 0% 88%;
-    --ring: 221 83% 53%;
-    --radius: 0.875rem;
-
-    --gradient-primary: linear-gradient(180deg, #FFFFFF, #F5F5F7);
-    --gradient-secondary: linear-gradient(135deg, #F5F5F7, #E8E8ED);
-    --gradient-hero: linear-gradient(180deg, #000000, #1D1D1F);
-    --gradient-accent: linear-gradient(135deg, #2563EB, #0071E3);
-
-    --glow-primary: 0 0 40px rgba(37, 99, 235, 0.15);
-    --glow-accent: 0 0 40px rgba(0, 113, 227, 0.2);
-
+    --navbar-height: 56px;
+    --section-spacing: 120px;
+    --radius: .875rem;
+    --font-display: Georgia, "Times New Roman", serif;
+    --text-primary: var(--foreground);
+    --text-secondary: var(--muted-foreground);
+    --text-tertiary: var(--muted-foreground);
+    --text-muted: var(--muted-foreground);
+    --card-bg: var(--card);
+    --card-border: var(--border);
     --sidebar-background: var(--background);
     --sidebar-foreground: var(--foreground);
     --sidebar-primary: var(--primary);
-    --sidebar-primary-foreground: var(--background);
+    --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-accent: var(--secondary);
     --sidebar-accent-foreground: var(--foreground);
     --sidebar-border: var(--border);
     --sidebar-ring: var(--primary);
+    --landscape: url(/career-horizon.webp);
+    --sky: #ffe9bf;
+    --shade: transparent;
+    --surface-shadow: 0 14px 32px -24px #173d2845;
   }
-
-  .dark,
-  [data-theme="dark"] {
-    --text-primary: #F5F5F7;
-    --text-secondary: #D2D2D7;
-    --text-tertiary: #A1A1A6;
-    --text-muted: #86868B;
-    --card-bg: #1C1C1E;
-    --card-border: #38383A;
+  :root.dark {
+    --landscape: url(/career-moonrise.webp);
+    --sky: #03232d;
+    --shade: #021e2a33;
+    --surface-shadow: 0 16px 32px -20px #0007;
   }
-
-  .theme-calm-blue {
-    --glow-primary: 0 0 30px rgba(37, 99, 235, 0.2);
-    --glow-accent: 0 0 30px rgba(16, 185, 129, 0.15);
-  }
-
-  .theme-teal-focus {
-    --primary: #0F766E;
-    --primary-foreground: #F0FDFA;
-    --secondary: #F0FDFA;
-    --secondary-foreground: #0F766E;
-    --accent: #F59E0B;
-    --accent-foreground: #FFFFFF;
-    --background: #FFFFFF;
-    --foreground: #134E4A;
-    --muted: #99F6E4;
-    --muted-foreground: #115E59;
-    --border: #CCFBF1;
-    --text-primary: #134E4A;
-    --text-secondary: #0F766E;
-    --text-tertiary: #115E59;
-  }
-
-  .theme-clean-modern {
-    --background: #000000;
-    --foreground: #F5F5F7;
-    --primary: #2997FF;
-    --primary-foreground: #000000;
-    --secondary: #1C1C1E;
-    --secondary-foreground: #F5F5F7;
-    --accent: #30D158;
-    --accent-foreground: #000000;
-    --muted: #48484A;
-    --muted-foreground: #A1A1A6;
-    --border: #38383A;
-    --card: 0 0% 11%;
-    --card-foreground: 0 0% 96%;
-    --text-primary: #F5F5F7;
-    --text-secondary: #D2D2D7;
-    --text-tertiary: #A1A1A6;
-    --text-muted: #86868B;
-    --card-bg: #1C1C1E;
-    --card-border: #38383A;
-    --glow-primary: 0 0 40px rgba(41, 151, 255, 0.2);
-    --glow-accent: 0 0 40px rgba(48, 209, 88, 0.2);
-  }
-
-  .theme-warm-sand {
-    --glow-primary: 0 0 30px rgba(217, 119, 6, 0.2);
-    --glow-accent: 0 0 30px rgba(236, 72, 153, 0.15);
-  }
-
   html {
     scroll-padding-top: var(--navbar-height);
     -webkit-font-smoothing: antialiased;

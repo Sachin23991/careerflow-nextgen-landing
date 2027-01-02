@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { createJourney } from "./journeyScene";
-
 const stops = [
   ["features", "Sancara", "I"],
   ["how-it-works", "Resume", "II"],
@@ -17,12 +15,18 @@ export function Journey({ paused, children }: { paused: boolean; children: React
   useEffect(() => {
     const element = host.current!;
     const surface = canvas.current!;
+    const stills = element.querySelectorAll<HTMLImageElement>(".journey-stills img");
     const chapters = Array.from(element.querySelectorAll<HTMLElement>(".landing-chapter"));
     let centers: number[] = [];
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     const lowData = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData;
-    let stage: ReturnType<typeof createJourney> | undefined;
-    let active = false, disposed = false, failed = false, loading = false;
+    let worker: Worker | undefined;
+    let busy = false, painted = false, currentStop = 0;
+    let width = 0, height = 0;
+    let idle = 0;
+    let startTimer = 0;
+    let lastScrollFrame = 0, slowFrames = 0;
+    let active = false, disposed = false, failed = false;
     let frame = 0, last = 0, time = 0, progress = 0, pointerX = 0, pointerY = 0;
     let sizeChanged = true, scrollChanged = true;
     const staticView = () => reduced?.matches || element.hasAttribute("data-still");
@@ -35,73 +39,116 @@ export function Journey({ paused, children }: { paused: boolean; children: React
         const offset = parseFloat(getComputedStyle(chapter).scrollMarginTop) || 0;
         return scrollY + rect.top + rect.height / 2 - (innerHeight + offset) / 2;
       });
-      stage?.resize();
+      width = surface.clientWidth;
+      height = surface.clientHeight;
       sizeChanged = false;
     }
     function updatePosition() {
       if (sizeChanged) measure();
       const from = centers[1] <= scrollY ? 1 : 0;
       const t = Math.min(1, Math.max(0, (scrollY - centers[from]) / Math.max(1, centers[from + 1] - centers[from])));
-      setCurrent(from + Math.round(t));
+      const next = from + Math.round(t);
+      if (next !== currentStop) {
+        currentStop = next;
+        setCurrent(next);
+      }
       const fraction = Math.min(1, Math.max(0, (t - .16) / .68));
       progress = centers[0] > scrollY ? -Math.min(1, (centers[0] - scrollY) / innerHeight) :
         from + fraction * fraction * (3 - 2 * fraction);
+      if (!painted || staticView()) {
+        // Keep the camera path visible while the renderer starts or on a slow device.
+        const still = staticView();
+        stills.forEach((image, i) => {
+          const delta = Math.min(1, Math.max(-1, i - Math.max(0, progress)));
+          const scale = 1 - .42 * Math.sin(Math.PI * Math.max(0, progress)) ** 2;
+          image.style.transform = still ? "" : `translate3d(${delta * 68}%,0,0) scale(${scale})`;
+          image.style.opacity = still ? "" : String(Math.min(1, (1 - Math.abs(delta)) * 3));
+        });
+      }
       scrollChanged = false;
     }
     function render(now: number) {
       frame = 0;
       if (!active || document.hidden || disposed) return;
-      const still = staticView();
-      if (scrollChanged || sizeChanged) updatePosition();
-      if (!stage || still) return;
-      if (now - last >= 32 || last === 0) {
-        time += Math.min(70, now - last) / 1000;
-        last = now;
-        stage.draw(progress, time, pointerX, pointerY);
+      if (scrollChanged && !worker && !failed) {
+        // When compositing the illustrated trail already strains the device,
+        // keep that camera path instead of adding a WebGL workload.
+        const gap = now - lastScrollFrame;
+        lastScrollFrame = now;
+        if (gap > 45 && gap < 250) slowFrames++;
+        else if (gap < 26) slowFrames = Math.max(0, slowFrames - 1);
+        if (slowFrames >= 4) {
+          failed = true;
+          clearTimeout(startTimer);
+        }
       }
-      frame = requestAnimationFrame(render);
+      if (scrollChanged || sizeChanged) updatePosition();
+      if (!worker || busy || staticView() || !width || !height) return;
+      // Send only the latest camera pose. Never queue stale frames behind the GPU.
+      if (now > idle && now - last < 30) { queue(); return; }
+      busy = true;
+      time += Math.min(70, now - last) / 1000;
+      last = now;
+      worker.postMessage({ width, height, ratio: devicePixelRatio, progress, time, pointerX, pointerY });
     }
     function queue() {
       if (!frame && active && !document.hidden) frame = requestAnimationFrame(render);
     }
-    function scroll() { scrollChanged = true; queue(); }
+    function scroll() {
+      if (!active || document.hidden) return;
+      scrollChanged = true;
+      idle = performance.now() + 180;
+      if (!worker && !failed && !lowData && !staticView()) {
+        clearTimeout(startTimer);
+        // Avoid competing with the first scroll for GPU time and shader compilation.
+        startTimer = window.setTimeout(load, 320);
+      }
+      queue();
+    }
     function resize() { sizeChanged = true; queue(); }
     function aim(event: PointerEvent) {
       if (!active || event.pointerType === "touch" || staticView()) return;
+      idle = performance.now() + 180;
       pointerX = event.clientX / innerWidth - .5;
       pointerY = event.clientY / innerHeight - .5;
     }
     function fallback() {
       failed = true;
-      stage?.dispose();
-      stage = undefined;
-      setReady(false);
+      worker?.terminate();
+      worker = undefined;
+      painted = false;
+      scrollChanged = true;
+      queue();
+      if (!disposed) setReady(false);
     }
-    async function load() {
-      if (failed || !active || disposed || stage || loading || lowData || !window.WebGL2RenderingContext || staticView()) return;
-      loading = true;
+    function load() {
+      if (!active || document.hidden || failed || worker || lowData || staticView() || disposed || !window.Worker ||
+        !surface.transferControlToOffscreen || !window.WebGL2RenderingContext) return;
       try {
-        const { createJourney } = await import("./journeyScene");
-        if (!disposed && active && !staticView()) {
-          stage = createJourney(surface);
-          updatePosition();
-          stage.draw(progress, 0, 0, 0);
-          setReady(true);
-          queue();
-        }
-      } catch {
-        if (!disposed) fallback();
-      } finally {
-        loading = false;
-      }
+        worker = new Worker(new URL("./journey.worker.ts", import.meta.url), { type: "module" });
+        worker.onerror = fallback;
+        worker.onmessage = ({ data }) => {
+          if (disposed || failed) return;
+          if (data === "failed") return fallback();
+          busy = false;
+          if (!painted && data === "painted") {
+            painted = true;
+            setReady(!staticView());
+          }
+          if (!staticView()) queue();
+        };
+        const offscreen = surface.transferControlToOffscreen();
+        busy = true;
+        worker.postMessage({ canvas: offscreen }, [offscreen]);
+      } catch { fallback(); }
     }
     function sync() {
-      setReady(Boolean(stage) && !staticView());
+      setReady(painted && !staticView());
       if (active && !document.hidden) {
         sizeChanged = true;
         scroll();
-        void load();
       } else {
+        clearTimeout(startTimer);
         cancelAnimationFrame(frame);
         frame = 0;
       }
@@ -125,6 +172,7 @@ export function Journey({ paused, children }: { paused: boolean; children: React
     reduced?.addEventListener("change", sync);
     return () => {
       disposed = true;
+      clearTimeout(startTimer);
       refresh.current = undefined;
       cancelAnimationFrame(frame);
       observer?.disconnect();
@@ -135,7 +183,7 @@ export function Journey({ paused, children }: { paused: boolean; children: React
       window.removeEventListener("pointermove", aim);
       document.removeEventListener("visibilitychange", sync);
       reduced?.removeEventListener("change", sync);
-      stage?.dispose();
+      worker?.terminate();
     };
   }, []);
   useEffect(() => { refresh.current?.(); }, [paused]);
@@ -144,6 +192,12 @@ export function Journey({ paused, children }: { paused: boolean; children: React
     <div ref={host} className="journey" data-ready={ready || undefined} data-still={paused || undefined} data-stop={current}>
       <div className="journey-stage">
         <div className="journey-sky" aria-hidden="true" />
+        <div className="journey-stills" aria-hidden="true">
+          {stops.map(([id], i) => (
+            <img key={id} src={"/journey-" + ["sancara", "resume", "balloon"][i] + ".webp"}
+              alt="" decoding="async" loading="lazy" data-active={current === i || undefined} />
+          ))}
+        </div>
         <canvas ref={canvas} aria-hidden="true" />
         <nav aria-label="Journey chapters" className="journey-route">
           {stops.map(([id, title, number], i) => (

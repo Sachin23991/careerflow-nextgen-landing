@@ -14,8 +14,7 @@ const pine = ["#12393c", "#16504d", "#246456", "#0c3633", "#286158"];
 const rock = ["#455263", "#223847", "#405154", "#324955", "#546369"];
 
 export function glowTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 128;
+  const canvas = new OffscreenCanvas(128, 128);
   const ctx = canvas.getContext("2d")!;
   const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
   gradient.addColorStop(0, "white");

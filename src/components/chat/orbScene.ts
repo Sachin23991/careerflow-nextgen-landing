@@ -1,9 +1,9 @@
 import { Mesh, PerspectiveCamera, Scene, ShaderMaterial, SphereGeometry, WebGLRenderer } from "three";
 
 export function mountOrb(canvas: HTMLCanvasElement) {
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false, failIfMajorPerformanceCaveat: true, powerPreference: "low-power" });
   function resize() {
-    const width = Math.min(780, Math.ceil(canvas.clientWidth * Math.min(2, devicePixelRatio)));
+    const width = Math.min(410, Math.ceil(canvas.clientWidth * Math.min(1.5, devicePixelRatio)));
     if (!width || (canvas.width === width && canvas.height === Math.round(width * .72))) return;
     renderer.setSize(width, Math.round(width * .72), false);
     renderer.render(scene, camera);
@@ -11,7 +11,7 @@ export function mountOrb(canvas: HTMLCanvasElement) {
   const camera = new PerspectiveCamera(35, 1 / .72, .1, 12);
   camera.position.z = 3.65;
   const scene = new Scene();
-  const geometry = new SphereGeometry(1, 96, 64);
+  const geometry = new SphereGeometry(1, 64, 40);
   const clock = { value: 0 };
   const material = new ShaderMaterial({
     uniforms: { t: clock },

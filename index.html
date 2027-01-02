@@ -2,6 +2,16 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <style>
+      html { background: var(--background, #fbf7ee); }
+      html.dark { background: var(--background, #081c26); color-scheme: dark; }
+    </style>
+    <script>
+      try {
+        const saved = localStorage.getItem("careerflow-theme");
+        if (["apple-dark", "deep-navy", "clean-modern"].includes(saved)) document.documentElement.classList.add("dark");
+      } catch {}
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CareerFlow - Transform Your Career Journey with AI-Powered Guidance</title>
     <meta name="description" content="Comprehensive career guidance platform offering mentorship, job discovery, resume building, AI career coaching, and skill development. Connect with mentors and accelerate your career growth." />

@@ -1,24 +1,13 @@
 html:has(.landing) { scroll-padding-top: 0; }
 .landing {
-  --ink: #102f27;
-  --accent-ink: #205741;
-  --paper: #fbf7ee;
-  --sky: #ffe9bf;
-  --shade: transparent;
-  --button: #113d32;
-  --button-text: #fffdf6;
+  --ink: var(--foreground);
+  --accent-ink: var(--primary);
+  --paper: var(--background);
+  --button: var(--primary);
+  --button-text: var(--primary-foreground);
   color: var(--ink);
   background: var(--paper);
   font-family: Inter, system-ui, sans-serif;
-}
-.dark .landing {
-  --ink: #fff7e8;
-  --accent-ink: #fbd098;
-  --paper: #142821;
-  --sky: #03232d;
-  --shade: #021e2a33;
-  --button: #ffedc8;
-  --button-text: #16342c;
 }
 .landing :focus-visible { outline: 3px solid currentColor; outline-offset: 5px; }
 .landing-skip { position: fixed; z-index: 4; top: -100px; left: 15px; background: var(--paper); padding: 12px; }
@@ -124,7 +113,7 @@ html:has(.landing) { scroll-padding-top: 0; }
 .trail-lights i:nth-child(7) { left: 82%; top: 22%; --delay: -3s; }
 .trail-lights i:nth-child(8) { left: 97%; top: 51%; --delay: -.5s; }
 .landing h1, .landing h2, .voice-demo blockquote {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-display);
   font-weight: 400;
   line-height: .97;
   letter-spacing: -.056em;
@@ -176,7 +165,7 @@ html:has(.landing) { scroll-padding-top: 0; }
   background: linear-gradient(#02131e, transparent 9%, transparent 68%, #02131e),
     linear-gradient(90deg, #031019a8 10%, transparent 78%), #041b27 url(/career-twilight.webp) 69% center / cover;
 }
-.journey-stage canvas, .journey-stage::before {
+.journey-stage canvas, .journey-stills {
   position: absolute;
   inset: 0 auto auto 40%;
   width: 60%;
@@ -187,13 +176,23 @@ html:has(.landing) { scroll-padding-top: 0; }
 }
 .journey-stage canvas { opacity: 0; }
 .journey[data-ready] canvas { opacity: 1; }
-.journey:not([data-ready]) .journey-stage::before {
-  content: "";
-  z-index: 1;
-  background: center / contain no-repeat var(--still, url(/journey-sancara.webp));
+.journey-stills img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
 }
-.journey[data-stop="1"] { --still: url(/journey-resume.webp); }
-.journey[data-stop="2"] { --still: url(/journey-balloon.webp); }
+.journey-stills { overflow: hidden; mask-image: none; }
+.journey-stills img[data-active] { opacity: 1; }
+.journey[data-ready] .journey-stills { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .journey:not([data-still]) :is(.journey-stills, canvas) {
+    transition: opacity .28s ease;
+  }
+  .journey:not([data-ready],[data-still]) .journey-stills img { will-change: transform, opacity; }
+}
 .journey-route {
   pointer-events: auto;
   position: absolute;
@@ -416,7 +415,7 @@ html:has(.landing) { scroll-padding-top: 0; }
 .hero-compass { margin: 0 0 clamp(15px, 2.5svh, 26px) 3px; gap: 11px; }
 .hero-compass::after { width: 65px; }
 .landing-hero { padding-block: 132px 145px; }
-.landing-header .landing-brand span { border-radius: 50%; }
+.landing .landing-brand span { border-radius: 50%; }
 .landing-scroll a { display: inline-flex; font-size: 11px; letter-spacing: .16em; }
 .landing-scroll a span {
   display: grid;
@@ -471,7 +470,7 @@ html:has(.landing) { scroll-padding-top: 0; }
     z-index: 3;
     background: #02131e;
   }
-  .journey-stage canvas, .journey-stage::before { inset: 0; width: 100%; height: calc(100% - 44px); mask-image: none; }
+  .journey-stage canvas, .journey-stills { inset: 0; width: 100%; height: calc(100% - 44px); mask-image: none; }
   .journey-sky { background-position: 77% 60%; mask-image: linear-gradient(black 55%,transparent); }
   .journey-route { width: min(88%, 355px); left: 50%; bottom: 5px; }
   .journey-route span { width: 31px; height: 31px; font-size: 13px; }
@@ -506,7 +505,7 @@ html:has(.landing) { scroll-padding-top: 0; }
 }
 @media (max-height: 580px) and (min-width: 731px) {
   .journey-route { bottom: 10px; width: 34vw; }
-  .journey-stage canvas, .journey-stage::before { height: 85%; }
+  .journey-stage canvas, .journey-stills { height: 85%; }
   .landing-controls { bottom: 10px; right: 12px; }
 }
 @keyframes hero-arrive { from { opacity: 0; transform: translateY(18px); } }
@@ -531,6 +530,7 @@ html:has(.landing) { scroll-padding-top: 0; }
   .landing:not([data-paused]) .landing-button:hover svg:last-child { transform: translateX(3px); }
   .landing:not([data-paused]) .landing-scroll a svg { animation: trail-cue 1.2s ease-in-out infinite alternate; }
   @supports (animation-timeline: view()) {
+    .landing:not([data-paused]) :is(.trail-forest, .landing-hero .landing-scene) { will-change: transform; }
     .landing-hero { view-timeline-name: --descent; }
     .landing:not([data-paused]) .trail-forest {
       animation: forest-rise linear both;
